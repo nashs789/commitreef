@@ -49,7 +49,7 @@ export function createApp(load: (login: string) => Promise<Profile>, store: Stor
     const fail = (msg: string) =>
       send(200, 'image/svg+xml', svg(msg, '', `${canvas().rect(0, 0, W, H, '#1b1730').text(msg, Math.round((W - textWidth(msg)) / 2), 33, '#ff9d9d')}`));
 
-    if (url.pathname === '/') return send(200, 'text/html', gallery(url.searchParams.get('user') ?? process.env.GITSCENE_USER ?? '', url.searchParams.get('view') ?? ''));
+    if (url.pathname === '/') return send(200, 'text/html', gallery(url.searchParams.get('user') ?? process.env.COMMITREEF_USER ?? '', url.searchParams.get('view') ?? ''));
 
     // 시안용: 로그인이 없어 누구나 아무 아이디로 뽑을 수 있다. 배포 전에 GitHub 로그인이 필요하다.
     const d = url.pathname.match(/^\/api\/draw\/(demo\/)?([^/]+)$/);

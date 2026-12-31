@@ -83,7 +83,7 @@ test('GitHub 응답: 언어는 용량이 아니라 레포별 비율로 합친다
 });
 
 test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 거절한다', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'gitscene-'));
+  const dir = mkdtempSync(join(tmpdir(), 'commitreef-'));
   try {
     const load = async () => demoProfile('busy', now)!;
     const [light, dark] = (await generate('someone', dir, load)).map((f) => readFileSync(f, 'utf8'));
@@ -102,7 +102,7 @@ test('레이드 승패는 평소 주간 평균을 기준으로 갈린다', () =>
 });
 
 test('서버: 동시 요청은 한 번만 조회하고, 오류는 이미지로 응답한다', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'gitscene-'));
+  const dir = mkdtempSync(join(tmpdir(), 'commitreef-'));
   const file = join(dir, 'store.json');
   let calls = 0;
   const app = createApp(async (login) => {

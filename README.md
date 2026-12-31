@@ -1,10 +1,10 @@
-# gitscene
+# commitreef
 
 Turn your GitHub activity into a living aquarium for your README.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nashs789/gitscene/output/aquarium-dark.svg">
-  <img alt="nashs789's commit aquarium" src="https://raw.githubusercontent.com/nashs789/gitscene/output/aquarium-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nashs789/commitreef/output/aquarium-dark.svg">
+  <img alt="nashs789's commit aquarium" src="https://raw.githubusercontent.com/nashs789/commitreef/output/aquarium-light.svg" width="100%">
 </picture>
 
 It is a single animated SVG, redrawn every few hours by a GitHub Action. No server, no JavaScript, no sign-up.
@@ -61,7 +61,7 @@ jobs:
   draw:
     runs-on: ubuntu-latest
     steps:
-      - uses: nashs789/gitscene@main
+      - uses: nashs789/commitreef@main
       - name: Publish to output branch
         working-directory: dist
         env:

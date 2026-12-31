@@ -140,7 +140,7 @@ const load=s=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=
 const run = promisify(execFile), QUALITY = process.env.QUALITY ?? '62';
 const keys = picked.length ? picked : Object.keys(CFG);
 mkdirSync(out, { recursive: true });
-const tmp = mkdtempSync(join(tmpdir(), 'gitscene-render-'));
+const tmp = mkdtempSync(join(tmpdir(), 'commitreef-render-'));
 async function bake(key) {
   const c = CFG[key], html = join(tmp, `${key}.html`), png = join(tmp, `${key}.png`), webp = join(out, `${key}.webp`);
   writeFileSync(html, CRITTERS[key] ? critterPage(key) : page(key));

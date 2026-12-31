@@ -1,4 +1,4 @@
-name: gitscene
+name: commitreef
 description: Turn GitHub contributions into an animated aquarium SVG for your README
 inputs:
   user:

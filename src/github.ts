@@ -100,7 +100,7 @@ export function normalize(user: any, historyByYear: any, counts: Pick<Profile, '
 async function graphql(query: string, variables: object, token: string) {
   const res = await fetch('https://api.github.com/graphql', {
     method: 'POST',
-    headers: { authorization: `bearer ${token}`, 'content-type': 'application/json', 'user-agent': 'gitscene' },
+    headers: { authorization: `bearer ${token}`, 'content-type': 'application/json', 'user-agent': 'commitreef' },
     body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(15_000),
   });
