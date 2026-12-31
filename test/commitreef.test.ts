@@ -116,6 +116,13 @@ test('안내판: 옵션이 없으면 그대로이고, 어떤 조합과 계정에
   }
 });
 
+test('만든 곳 표시: 기본으로 나오고, 끄거나 자리가 없으면 빠진다', () => {
+  const p = demoProfile('idle', now)!, has = (svg: string) => svg.includes('Made with');
+  assert.ok(has(tank(p, 'day')));
+  assert.ok(!has(tank(p, 'day', [], false)));
+  assert.ok(!has(tank({ ...p, login: 'W'.repeat(39) }, 'day')));
+});
+
 test('영어와 한국어 README 의 설정 코드, 그림, 입력값이 같다', () => {
   const parts = (file: string) => {
     const md = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -123,7 +130,7 @@ test('영어와 한국어 README 의 설정 코드, 그림, 입력값이 같다'
     return { code: all(/```(?:yaml|html)\n([\s\S]*?)```/g), images: all(/(docs\/species\/[^"]+" width="\d+)"/g), inputs: all(/^\| `(\w+)` \|/gm) };
   };
   const en = parts('README.md');
-  assert.deepEqual([en.code.length, en.inputs.length], [3, 5 + PANELS.length]);
+  assert.deepEqual([en.code.length, en.inputs.length], [3, 6 + PANELS.length]);
   assert.ok(en.images.length > 50);
   assert.deepEqual(parts('README.ko.md'), en);
 });

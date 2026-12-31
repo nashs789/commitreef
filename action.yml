@@ -7,6 +7,9 @@ inputs:
   panels:
     description: Information to show above the tank, in order. Any of languages, history, streak, numbers. Leave empty for the tank only
     default: ''
+  credit:
+    description: Show a small "Made with commitreef" at the bottom. Set to false to hide it
+    default: 'true'
   token:
     description: Token used to read public contribution data and to publish the branch
     default: ${{ github.token }}

@@ -26,7 +26,7 @@ function visible(hex: string) {
   return light > 0.48 ? hex : `#${v.map((x) => Math.round(x + (255 - x) * (0.48 - light) * 1.3).toString(16).padStart(2, '0')).join('')}`;
 }
 /** 글자 폭은 잴 수 없어 어림한다. 넘치면 글자를 줄이고, 그래도 넘치면 말줄임한다. */
-const em = (s: string) => [...s].reduce((w, c) => w + (/[ilj.,' ]/.test(c) ? 0.32 : /[A-Zmw#+@]/.test(c) ? 0.7 : 0.54), 0);
+export const em = (s: string) => [...s].reduce((w, c) => w + (/[ilj.,' ]/.test(c) ? 0.32 : /[A-Zmw#+@]/.test(c) ? 0.7 : 0.54), 0);
 function fit(s: string, size: number, room: number, min = size * 0.85) {
   const z = Math.max(min, Math.min(size, room / em(s)));
   let t = s;

@@ -7,7 +7,7 @@ import { SPRITE_CSS, fitSprite, sprite, spriteDefs } from '../aquarium/sprites.t
 import { farReef, kelp, reef } from '../aquarium/reef.ts';
 import { castOf, type Morph } from '../aquarium/cast.ts';
 import { FRIENDS, isTinted, walksSideways, type Resident } from '../aquarium/residents.ts';
-import { signBoard, type Panel } from '../aquarium/panel.ts';
+import { em, signBoard, type Panel } from '../aquarium/panel.ts';
 import { hourIn } from './room.ts';
 import { years } from './kit.ts';
 
@@ -59,7 +59,7 @@ export function aquarium(p: Profile, now: Date, tz: string) {
 }
 
 /** panels 를 고르면 수족관 위에 안내판이 붙고, languages 가 있으면 물고기가 사는 언어도 6개로 늘어난다. */
-export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = []) {
+export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [], credit = true) {
   const s = computeStats(p), r = rng(`tank:${p.login}`), a = new Art('g'), c = LIGHT[time];
   const dim = c.dark + Math.min(0.24, Math.max(0, s.idleDays - 2) * 0.04); // 쉬는 동안 바다가 고요하고 어두워진다
 
@@ -199,7 +199,11 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [])
   const tag = { normal: '', gold: 'Golden ', glow: 'Glowing ' }[newest?.variant ?? 'normal'];
   const name = newest ? (tag ? tag + speciesOf(newest).name.toLowerCase() : speciesOf(newest).name) : '';
   const right = newest ? `${name}, ${date}` : 'A quiet sea';
-  const label = `<rect y="${H - 78}" width="${W}" height="78" fill="${a.linear([0, H - 78], [0, H], [[0, '#020b18', 0], [1, '#020b18', 0.82]])}"/>${rf.labels}<text x="20" y="${H - 14}" font-size="14" font-weight="650" fill="#fff">${esc(p.login)}<tspan dx="9" font-size="11.5" font-weight="400" fill="#c4dde6">${left.replace(/★.*/, '<tspan font-weight="650" fill="#ffd97a">$&</tspan>')}</tspan></text><text x="${W - 20}" y="${H - 14}" text-anchor="end" font-size="11.5" fill="#c4dde6">${newest ? 'Latest catch ' : ''}<tspan font-weight="650" fill="#fff">${right}</tspan></text>`;
+  // 만든 곳 표시. 양쪽 글자 사이에 두고, 자리가 없으면 넣지 않는다.
+  const from = 20 + em(p.login) * 15.5 + 9 + em(facts.join(' · ')) * 12, to = W - 20 - em((newest ? 'Latest catch ' : '') + right) * 12.4, half = 56;
+  const cx = from + half <= W / 2 && W / 2 <= to - half ? W / 2 : (from + to) / 2;
+  const made = credit && to - from >= half * 2 ? `<text x="${f1(cx)}" y="${H - 14}" text-anchor="middle" font-size="9.5" fill="#c4dde6" fill-opacity=".72">Made with <tspan font-weight="650">commitreef</tspan></text>` : '';
+  const label = `<rect y="${H - 78}" width="${W}" height="78" fill="${a.linear([0, H - 78], [0, H], [[0, '#020b18', 0], [1, '#020b18', 0.82]])}"/>${rf.labels}<text x="20" y="${H - 14}" font-size="14" font-weight="650" fill="#fff">${esc(p.login)}<tspan dx="9" font-size="11.5" font-weight="400" fill="#c4dde6">${left.replace(/★.*/, '<tspan font-weight="650" fill="#ffd97a">$&</tspan>')}</tspan></text><text x="${W - 20}" y="${H - 14}" text-anchor="end" font-size="11.5" fill="#c4dde6">${newest ? 'Latest catch ' : ''}<tspan font-weight="650" fill="#fff">${right}</tspan></text>${made}`;
 
   // 황금·야광 변종은 명암을 유지한 채 색만 바꾼다.
   const tint = (id: string, lo: number[], mid: number[], hi: number[]) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${['R', 'G', 'B'].map((ch, i) => `<feFunc${ch} type="table" tableValues="${lo[i]} ${mid[i]} ${hi[i]}"/>`).join('')}</feComponentTransfer></filter>`;

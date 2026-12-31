@@ -9,13 +9,13 @@ import { tank } from './scenes/aquarium.ts';
 
 const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
 
-export async function generate(login: string, dir: string, load: (login: string) => Promise<Profile>, panels: Panel[] = []) {
+export async function generate(login: string, dir: string, load: (login: string) => Promise<Profile>, panels: Panel[] = [], credit = true) {
   if (!LOGIN.test(login)) throw new Error(`잘못된 아이디입니다: ${login}`);
   const profile = await load(login);
   mkdirSync(dir, { recursive: true });
   return (['light', 'dark'] as const).map((theme) => {
     const file = join(dir, `aquarium-${theme}.svg`);
-    writeFileSync(file, tank(profile, theme === 'light' ? 'day' : 'night', panels));
+    writeFileSync(file, tank(profile, theme === 'light' ? 'day' : 'night', panels, credit));
     return file;
   });
 }
@@ -27,7 +27,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     if (!login || !token) throw new Error('사용법: GITHUB_TOKEN=$(gh auth token) npm run generate -- 아이디 [폴더]');
     const panels = parsePanels(process.env.INPUT_PANELS);
-    const files = await generate(login, process.env.INPUT_OUTPUT || process.argv[3] || 'dist', (l) => fetchProfile(l, token), panels);
+    const credit = (process.env.INPUT_CREDIT || 'true').toLowerCase();
+    if (credit !== 'true' && credit !== 'false') throw new Error(`"credit" must be true or false, not "${credit}"`);
+    const files = await generate(login, process.env.INPUT_OUTPUT || process.argv[3] || 'dist', (l) => fetchProfile(l, token), panels, credit === 'true');
     for (const f of files) console.log(f);
     const branch = process.env.INPUT_BRANCH;
     if (branch) {

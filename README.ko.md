@@ -145,6 +145,7 @@ jobs:
 |---|---|---|
 | `user` | 레포 소유자 | 수족관을 그릴 GitHub 아이디 |
 | `panels` | 비어 있음 | 수족관 위에 보여줄 정보: `languages`, `history`, `streak`, `numbers` |
+| `credit` | `true` | 그림 아래에 작은 "Made with commitreef" 문구를 표시합니다. `false`로 적으면 숨깁니다 |
 | `token` | `github.token` | 공개 데이터를 읽고 브랜치에 올릴 때 쓰는 토큰 |
 | `output` | `dist` | SVG 파일 두 개를 만들 폴더 |
 | `branch` | 비어 있음 | 파일을 올릴 브랜치. 비워 두면 파일만 만듭니다 |

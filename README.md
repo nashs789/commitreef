@@ -145,6 +145,7 @@ Pick any of these. They appear in the order you list them.
 |---|---|---|
 | `user` | Repository owner | GitHub username to draw |
 | `panels` | Empty | Information to show above the tank: `languages`, `history`, `streak`, `numbers` |
+| `credit` | `true` | Shows a small "Made with commitreef" at the bottom. Set it to `false` to hide it |
 | `token` | `github.token` | Token used to read public data and publish the branch |
 | `output` | `dist` | Folder for the two SVG files |
 | `branch` | Empty | Branch to publish the files to. Leave it empty to only write the files |
