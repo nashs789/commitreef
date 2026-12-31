@@ -1,5 +1,7 @@
 # commitreef
 
+**English** · [한국어](README.ko.md)
+
 Turn your GitHub activity into a living aquarium for your README.
 
 <picture>
