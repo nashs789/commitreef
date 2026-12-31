@@ -1,15 +1,18 @@
-// 커밋 수족관. 활동한 날마다 물고기 한 마리가 들어온다.
+// 커밋 수족관. 활동한 날마다 손님 물고기가 한 마리 들어오고, 언어와 활동 기록에 맞는 주민이 산다.
 import type { Day, Profile } from '../github.ts';
 import { computeStats, rng } from '../stats.ts';
 import { Art, f1 } from '../aquarium/draw.ts';
 import { TIERS } from '../aquarium/fish.ts';
 import { SPRITE_CSS, sprite, spriteDefs } from '../aquarium/sprites.ts';
 import { farReef, jellyfish, kelp, reef } from '../aquarium/reef.ts';
+import { castOf } from '../aquarium/cast.ts';
+import { FRIENDS, isTinted, type Resident } from '../aquarium/residents.ts';
 import { hourIn } from './room.ts';
 import { years } from './kit.ts';
 
 export { TIERS };
-const W = 800, H = 400, SURFACE = 40, FLOOR = 330;
+const W = 800, H = 400, SURFACE = 40, FLOOR = 330, GUEST_DAYS = 14;
+const floorShadow = '<ellipse cy="26" rx="64" ry="9" fill="#020a16" opacity=".35"/>';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 type Variant = 'normal' | 'gold' | 'glow';
@@ -37,6 +40,8 @@ ${SPRITE_CSS}
 @keyframes ry{50%{transform:skewX(-6deg);opacity:.6}}.ry{animation:ry 12s ease-in-out infinite}
 @keyframes wd{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(5deg)}}.wd{transform-box:fill-box;transform-origin:50% 100%;animation:wd 6s ease-in-out infinite}
 @keyframes up{0%{transform:translate(0,0);opacity:0}8%{opacity:.8}50%{transform:translate(5px,-145px)}90%{opacity:.5}100%{transform:translate(-3px,-285px);opacity:0}}.up{animation:up 10s linear infinite}
+@keyframes wk{0%,8%,100%{transform:translateX(var(--a))}46%,58%{transform:translateX(var(--b))}}.wk{animation:wk 26s linear infinite}
+@keyframes dl{0%{transform:translate(-120px,150px) rotate(-8deg)}12%{transform:translate(180px,104px) rotate(-4deg)}24%{transform:translate(480px,120px) rotate(9deg)}38%,100%{transform:translate(930px,190px) rotate(6deg)}}.dl{animation:dl 46s linear -4s infinite}
 @keyframes wv{to{transform:translateX(-200px)}}.wv{animation:wv 12s linear infinite}
 @keyframes jf{50%{transform:translateY(-30px)}}.jf{animation:jf 11s ease-in-out infinite}@keyframes jp{50%{transform:scale(.88,1.08)}}.jp{animation:jp 2.8s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){*{animation-play-state:paused!important}}`;
@@ -58,18 +63,66 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
     const img = sprite(sp.key, [0.62, 0.95, 1.25, 2.9, 3.6][f.tier], phase, time);
     return f.variant === 'normal' ? img : `<ellipse class="gl" rx="150" ry="95" fill="url(#h${f.variant})"/><g filter="url(#${f.variant})">${img}</g>`;
   };
-  const all = p.days.slice(-30).map((d) => catchOf(p.login, d)).filter((x) => x !== null), newest = all.at(-1);
-  const seen = [0, 0, 0, 0, 0], crowd = all.length > 20 ? 0.84 : 1;
-  const swimmers = all.slice(0, -1).reverse().map((f, i) => {
+  const all = p.days.slice(-GUEST_DAYS).map((d) => catchOf(p.login, d)).filter((x) => x !== null), newest = all.at(-1);
+  type Swimmer = { z: number; svg: string };
+  const swimmers: Swimmer[] = [];
+  /** 좌우로 오가는 생물 하나. extra 는 같은 몸짓으로 따라다니는 작은 물고기 */
+  const cruise = (o: { z: number; y: number; lo: number; hi: number; dur: number; delay: number; scale: number; seed: string }, img: (phase: number, t: string) => string, extra?: (t: string) => string) => {
+    const q = rng(o.seed), t = `animation-duration:${f1(o.dur)}s;animation-delay:-${f1(o.delay)}s`;
+    swimmers.push({ z: o.z, svg: `<g class="sw" style="--a:${f1(o.lo)}px;--b:${f1(o.hi)}px;${t}"><g transform="translate(0 ${f1(o.y)})"><g class="bb" style="animation-delay:-${f1(q() * 6)}s"><g transform="scale(${o.scale.toFixed(3)})">${img(q() * 3, t)}</g></g>${extra?.(t) ?? ''}</g></g>` });
+  };
+  const art = (sp: Resident, phase: number, t?: string) => {
+    if (!sheets.has(sp.key)) sheets.set(sp.key, spriteDefs(sp.key));
+    return sprite(sp.key, sp.beat, phase, t);
+  };
+  // 청소놀래기는 가장 큰 물고기 곁을 따라다닌다.
+  const cast = castOf(p), past = all.slice(0, -1).reverse(), host = past.reduce((m, f, i) => (f.tier > (past[m]?.tier ?? -1) ? i : m), -1);
+  const cleaners = (size: number) => (t: string) => Array.from({ length: cast.wrasses }, (_, i) => `<g transform="translate(${f1([0.12, -0.2, 0.3][i] * size)} ${f1([0.24, -0.2, -0.17][i] * Math.min(size, 170))})"><g class="bb" style="animation-duration:${f1(2.6 + i * 0.7)}s"><g transform="scale(${FRIENDS.wrasse.size / 200})">${art(FRIENDS.wrasse, i * 0.2, t)}</g></g></g>`).join('');
+
+  // 손님: 활동한 날마다 한 마리
+  const seen = [0, 0, 0, 0, 0];
+  past.forEach((f, i) => {
     const sp = speciesOf(f), q = rng(`swim:${p.login}:${f.date}`), n = seen[f.tier]++, school = f.tier === 0, giant = f.tier === 4;
     // 큰 물고기가 많아도 화면을 가리지 않게 두 번째부터는 멀리 보낸다.
     const z = giant ? [0.34, 0.16, 0.05][n] ?? 0.02 : school ? 0.3 + q() * 0.7 : 0.2 + ((n * 0.38 + q() * 0.3) % 0.8);
-    const scale = (sp.size / 200) * crowd * (giant ? 0.62 + z * 0.9 : 0.68 + z * 0.5), half = scale * 100;
+    const scale = (sp.size / 200) * (giant ? 0.62 + z * 0.9 : 0.68 + z * 0.5), half = scale * 100;
     const y = school ? 112 + ((n * 37) % 74) + q() * 10 : giant ? [116, 196, 88][n] ?? 90 + q() * 120 : 84 + ((n * 0.618 + f.tier * 0.27 + q() * 0.12) % 1) * 168;
     const dur = school ? 34 : (30 + f.tier * 11 + q() * 10) / (0.7 + z * 0.4), delay = school ? 6 + (n % 5) * 0.55 + q() * 0.5 : dur * ((n * 0.37 + f.tier * 0.21 + q() * 0.1) % 1);
-    const lo = school ? 50 + ((n * 29) % 96) : half * 0.5 + q() * 80, hi = school ? lo + 560 : W - half * 0.5 - q() * 80, t = `animation-duration:${f1(dur)}s;animation-delay:-${f1(delay)}s`;
-    return { z, svg: `<g class="sw" style="--a:${f1(lo)}px;--b:${f1(hi)}px;${t}"><g transform="translate(0 ${f1(y)})"><g class="bb" style="animation-delay:-${f1(q() * 6)}s"><g transform="scale(${scale.toFixed(3)})">${place(f, q() * 3, t)}</g></g></g></g>` };
-  }).sort((x, y) => x.z - y.z);
+    const lo = school ? 50 + ((n * 29) % 96) : half * 0.5 + q() * 80, hi = school ? lo + 560 : W - half * 0.5 - q() * 80;
+    cruise({ z, y, lo, hi, dur, delay, scale, seed: `bob:${p.login}:${f.date}` }, (phase, t) => place(f, phase, t), i === host ? cleaners(scale * 200) : undefined);
+  });
+
+  // 주민: 언어마다 한 종. 같은 종은 느슨하게 무리 짓는다.
+  let floor = '';
+  cast.languages.forEach((l, i) => {
+    const sp = l.species, q = rng(`home:${p.login}:${l.language}`), dur = 40 + i * 7 + q() * 8, start = dur * ((0.16 + i * 0.31 + q() * 0.1) % 1), tinted = isTinted(sp);
+    const draw = (phase: number, t?: string) => (tinted ? `<g filter="url(#lang${i})">${art(sp, phase, t)}</g>` : art(sp, phase, t));
+    for (let n = 0; n < l.count; n++) {
+      if (sp.home === 'floor') {
+        const x = [250, 470, 560, 130, 350, 400][i + n * 2 - (n > 1 ? 1 : 0)] + q() * 24;
+        floor += `<g class="wk" style="--a:${f1(x)}px;--b:${f1(x + 34 + q() * 20)}px;animation-delay:-${f1(q() * 20)}s"><g transform="translate(0 ${f1(341 + n * 3)}) scale(${(sp.size / 200 * 1.15).toFixed(3)})">${floorShadow}${draw(q() * 2)}</g></g>`;
+        continue;
+      }
+      const big = sp.home === 'open', z = big ? 0.3 - n * 0.1 : 0.62 + ((n * 0.17 + i * 0.1) % 0.3), scale = (sp.size / 200) * (0.92 + z * 0.22) * (1 - n * 0.09), half = scale * 100;
+      const y = sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [122, 208, 168][i] + [0, 25, -23][n];
+      cruise({ z, y, lo: half * 0.6 + n * 26 + q() * 14, hi: W - half * 0.6 - n * 22 - q() * 14, dur, delay: start + n * 2.7, scale, seed: `rb:${p.login}:${i}:${n}` }, draw, host < 0 && i === 0 && n === 0 ? cleaners(scale * 200) : undefined);
+    }
+  });
+  if (cast.legend) { const sp = cast.legend, k = sp.size / 200; cruise({ z: 0.19, y: sp.key === 'coelacanth' ? 232 : 158, lo: 105, hi: W - 105, dur: 74, delay: 74 * 0.3, scale: k, seed: `lg:${p.login}` }, (ph, t) => art(sp, ph, t)); }
+  if (cast.dolphin) swimmers.push({ z: 0.1, svg: `<g class="dl"><g transform="scale(${FRIENDS.dolphin.size / 200})">${art(FRIENDS.dolphin, 0)}</g></g>` });
+  if (cast.sardines) {
+    // 떼는 한 덩어리로 오가고, 각자는 조금씩 어긋난 박자로 헤엄친다.
+    const q = rng(`school:${p.login}`), t = 'animation-duration:52s;animation-delay:-20s'; let fish = '';
+    for (let i = 0; i < cast.sardines; i++) { const a = i * 2.4, d = Math.sqrt(i + 0.4) * 1.0; fish += `<g transform="translate(${f1(Math.cos(a) * d * 14 + q() * 5)} ${f1(Math.sin(a) * d * 4.6 + q() * 3)}) scale(${(FRIENDS.sardine.size / 200 * (0.85 + q() * 0.3)).toFixed(3)})">${art(FRIENDS.sardine, q())}</g>`; }
+    swimmers.push({ z: 0.45, svg: `<g class="sw" style="--a:90px;--b:710px;${t}"><g transform="translate(0 78)"><g class="bb"><g class="fp" style="${t}">${fish}</g></g></g></g>` });
+  }
+  swimmers.sort((x, y) => x.z - y.z);
+
+  // 바닥에 사는 친구들
+  const sit = (sp: Resident, x: number, y: number, rot = 0, k = 1) => `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot}) scale(${(sp.size / 200 * k).toFixed(3)} ${Math.abs(sp.size / 200 * k).toFixed(3)})">${art(sp, x % 3)}</g>`;
+  for (let i = 0; i < cast.starfish; i++) floor += sit(FRIENDS.starfish, [92, 318, 520, 214, 640][i], [341, 344, 341, 345, 343][i], [-14, 22, 8, -30, 40][i], [1, 0.86, 1.05, 0.8, 0.92][i]);
+  for (let i = 0; i < cast.shrimps; i++) floor += sit(FRIENDS.shrimp, [168, 574][i], [338, 337][i]);
+
   const layer = (from: number, to: number) => `<g clip-path="url(#sea)">${swimmers.filter((f) => f.z >= from && f.z < to).map((f) => f.svg).join('')}</g>`;
   // 층 사이에 물빛 막을 깔면 멀리 있는 물고기일수록 푸르게 잠긴다.
   const veil = (o: number) => `<rect y="${SURFACE}" width="${W}" height="${H}" fill="${c.veil}" opacity="${o}"/>`;
@@ -93,7 +146,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   back += farReef(`f1${p.login}`, W, 316, c.far[0], 62);
   let rays = '';
   for (let i = 0; i < 9; i++) { const x = 40 + i * 88 + r() * 40, ww = 8 + r() * 26; rays += `<path class="ry" style="transform-origin:${f1(x)}px ${SURFACE}px;animation-delay:-${f1(i * 1.7)}s" d="M${f1(x)} ${SURFACE}h${f1(ww)}L${f1(x + ww * 2.4 - 74)} 350H${f1(x - 100)}z" fill="url(#ray)"/>`; }
-  const rf = reef(a, years(p).slice(-8), p.login, W, H, FLOOR, [c.rock[0], c.rock[1]]);
+  const rf = reef(a, years(p).slice(-8), p.login, W, H, FLOOR, [c.rock[0], c.rock[1]], cast.anemones);
 
   let motes = '';
   for (let i = 0; i < 46; i++) motes += `<circle cx="${f1(r() * W)}" cy="${f1(60 + r() * 270)}" r="${f1(0.4 + r() * 0.9)}" fill="${time === 'night' ? '#9ffbe6' : '#fff'}" opacity="${f1(0.2 + r() * 0.4)}"${i % 3 ? '' : ` class="gl" style="animation-delay:-${f1(r() * 3)}s"`}/>`;
@@ -109,10 +162,13 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   for (let i = 0; i < 10; i++) wave += 'q25-4 50 0t50 0';
   const surface = `<g class="wv"><path d="${wave}V${SURFACE + 7}H0z" fill="#fff" opacity=".16"/><path d="${wave}" stroke="#fff" stroke-width="1.2" stroke-opacity=".75" fill="none"/></g>`;
 
-  // 공개 레포에 병합된 PR 이 있으면 모래에 반쯤 묻힌 보물상자
-  const chest = p.mergedPrs > 0 ? `<g transform="translate(768 349) rotate(-9) scale(.85)"><ellipse cy="15" rx="30" ry="4" fill="#020a16" opacity=".4"/><path d="M-21-5C-21-20 21-20 21-5z" fill="${a.linear([0, -17], [0, -4], [[0, '#8a6242'], [1, '#4b301f']])}"/><path d="M-19-5h38v3h-38z" fill="#ffdf8a"/><path d="M-22-3H22V14H-22z" fill="${a.linear([0, -3], [0, 14], [[0, '#6d482e'], [1, '#33211a']])}"/><path d="M-22 2.5H22M-22 8H22" stroke="#20130d" stroke-width=".8" stroke-opacity=".6"/><path d="M-16-15v29M16-15v29" stroke="#b99655" stroke-width="2.6"/><path d="M-3.5-5h7v8h-7z" fill="#d8b365"/><circle cy="-1.2" r="1.2" fill="#2a1a10"/></g>` : '';
+  // 병합된 PR: 상자 → 상자를 지키는 문어 → 금화가 든 열린 상자
+  const wood = (x: string, y: string) => a.linear([0, -17], [0, 14], [[0, x], [1, y]]);
+  const lid = cast.chest === 2 ? `<g transform="translate(-1 -4) rotate(-24 -21 0)"><path d="M-21-3C-21-20 21-20 21-3z" fill="${wood('#7a5436', '#3a2417')}"/><path d="M-16-14v11M16-14v11" stroke="#b99655" stroke-width="2.6"/></g><path d="M-20-3Q-14-11-7-8Q0-14 7-8Q14-11 20-3z" fill="#f2b92e"/><g fill="#ffe07a" stroke="#a8740e" stroke-width=".6"><circle cx="-12" cy="-6" r="3"/><circle cx="-4" cy="-8" r="3"/><circle cx="4" cy="-7.5" r="3"/><circle cx="12" cy="-6" r="3"/><circle cx="0" cy="-5" r="3"/><circle cx="-25" cy="13" r="2.6"/><circle cx="-31" cy="14.5" r="2.4"/></g><circle class="gl" cx="4" cy="-10" r="1.6" fill="#fff"/>` : `<path d="M-21-5C-21-20 21-20 21-5z" fill="${wood('#8a6242', '#4b301f')}"/><path d="M-16-15v11M16-15v11" stroke="#b99655" stroke-width="2.6"/>`;
+  const chest = cast.chest ? `<g transform="translate(768 349) rotate(-6) scale(.9)"><ellipse cy="15" rx="30" ry="4" fill="#020a16" opacity=".4"/>${lid}<path d="M-22-3H22V14H-22z" fill="${a.linear([0, -3], [0, 14], [[0, '#6d482e'], [1, '#33211a']])}"/><path d="M-22 2.5H22M-22 8H22" stroke="#20130d" stroke-width=".8" stroke-opacity=".6"/><path d="M-22-3H22" stroke="#ffdf8a" stroke-width="1.6"/><path d="M-16-3v17M16-3v17" stroke="#b99655" stroke-width="2.6"/><path d="M-3.5-5h7v8h-7z" fill="#d8b365"/><circle cy="-1.2" r="1.2" fill="#2a1a10"/></g>` : '';
+  if (cast.octopus) floor += sit(FRIENDS.octopus, 712, 333);
 
-  const kinds = new Set(all.map((f) => speciesOf(f).key)).size, left = all.length ? `${all.length} fish · ${kinds} species · last 30 days` : 'last 30 days';
+  const left = [all.length ? `${all.length} fish in ${GUEST_DAYS} days` : `last ${GUEST_DAYS} days`, cast.languages.map((l) => esc(l.language)).join(', ')].filter(Boolean).join(' · ');
   const date = newest ? new Date(newest.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
   const tag = { normal: '', gold: 'Golden ', glow: 'Glowing ' }[newest?.variant ?? 'normal'];
   const name = newest ? (tag ? tag + speciesOf(newest).name.toLowerCase() : speciesOf(newest).name) : '';
@@ -123,8 +179,8 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const tint = (id: string, lo: number[], mid: number[], hi: number[]) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${['R', 'G', 'B'].map((ch, i) => `<feFunc${ch} type="table" tableValues="${lo[i]} ${mid[i]} ${hi[i]}"/>`).join('')}</feComponentTransfer></filter>`;
   const halo = (id: string, col: string, o: number) => `<radialGradient id="${id}"><stop stop-color="${col}" stop-opacity="${o}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
   const variants = new Set(all.map((f) => f.variant));
-  const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '');
-  const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(20, 372, 170, 'k1', [c.kelp[0], c.kelp[1]], 0)}${kelp(784, 372, 150, 'k2', [c.kelp[0], c.kelp[1]], 2)}${rf.svg}${chest}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
+  const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '') + cast.languages.map((l, i) => { if (!isTinted(l.species)) return ''; const v = [1, 3, 5].map((k) => parseInt(l.color.slice(k, k + 2), 16) / 255); return tint(`lang${i}`, v.map((x) => +(x * 0.12).toFixed(3)), v.map((x) => +(x * 0.8).toFixed(3)), v.map((x) => +(0.55 + x * 0.45).toFixed(3))); }).join('');
+  const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(20, 372, 170, 'k1', [c.kelp[0], c.kelp[1]], 0)}${kelp(784, 372, 150, 'k2', [c.kelp[0], c.kelp[1]], 2)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
   const ray = `<linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${c.ray}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
   const title = `${esc(p.login)} aquarium: ${left}. ${right}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${rf.defs}${jellyDef}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#tank)">${body}</g></svg>`;

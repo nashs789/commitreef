@@ -11,15 +11,24 @@ export type Profile = {
   languages: { name: string; color: string; size: number }[];
   history: Day[]; // 가입 연도 → 오늘
   followers: number;
-  mergedPrs: number; // 공개 레포 기준
+  mergedPrs: number; // 여기부터 모두 공개 레포 기준
+  outsidePrs: number; // 남의 레포에 병합된 PR
+  reviewed: number; // 리뷰한 남의 PR
+  closedIssues: number;
+  stars: number;
+  forks: number;
+  createdAt: string;
 };
 
 export class NotFoundError extends Error {}
 
-const QUERY = `query($login:String!,$from:DateTime!,$merged:String!){
+const QUERY = `query($login:String!,$from:DateTime!,$merged:String!,$outside:String!,$reviewed:String!,$closed:String!){
+  outside:search(query:$outside,type:ISSUE){ issueCount }
+  reviewed:search(query:$reviewed,type:ISSUE){ issueCount }
+  closed:search(query:$closed,type:ISSUE){ issueCount }
   merged:search(query:$merged,type:ISSUE){ issueCount }
   user(login:$login){
-    login followers{ totalCount }
+    login createdAt followers{ totalCount }
     year:contributionsCollection{
       contributionYears
       restrictedContributionsCount
@@ -28,9 +37,9 @@ const QUERY = `query($login:String!,$from:DateTime!,$merged:String!){
     week:contributionsCollection(from:$from){
       totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions
     }
-    repositories(first:50,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC,orderBy:{field:PUSHED_AT,direction:DESC}){
-      nodes{ name stargazerCount pushedAt primaryLanguage{ name color }
-        languages(first:6,orderBy:{field:SIZE,direction:DESC}){ edges{ size node{ name color } } } }
+    repositories(first:100,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC,orderBy:{field:PUSHED_AT,direction:DESC}){
+      nodes{ name stargazerCount forkCount pushedAt primaryLanguage{ name color }
+        languages(first:10,orderBy:{field:SIZE,direction:DESC}){ edges{ size node{ name color } } } }
     }
   }
 }`;
@@ -45,23 +54,29 @@ const toDays = (cal: any): Day[] =>
 
 const safeColor = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#8b949e');
 
-export function normalize(user: any, historyByYear: any, mergedPrs: number): Profile {
+export function normalize(user: any, historyByYear: any, counts: Pick<Profile, 'mergedPrs' | 'outsidePrs' | 'reviewed' | 'closedIssues'>): Profile {
   const cal = user.year.contributionCalendar;
   const days = toDays(cal);
   const today = days.at(-1)?.date ?? '';
   const langs = new Map<string, { name: string; color: string; size: number }>();
-  for (const r of user.repositories.nodes)
+  // 레포마다 비율을 구해 더한다. 용량을 그냥 더하면 큰 레포 하나가 결과를 정해버린다.
+  for (const r of user.repositories.nodes) {
+    const bytes = r.languages.edges.reduce((sum: number, e: any) => sum + e.size, 0);
     for (const e of r.languages.edges) {
       const l = langs.get(e.node.name) ?? { name: e.node.name, color: safeColor(e.node.color), size: 0 };
-      l.size += e.size;
+      l.size += e.size / Math.max(1, bytes);
       langs.set(e.node.name, l);
     }
+  }
   return {
     login: user.login,
     days,
     history: Object.keys(historyByYear).sort().flatMap((k) => toDays(historyByYear[k].contributionCalendar)).filter((d) => d.date <= today),
     followers: user.followers.totalCount,
-    mergedPrs,
+    ...counts,
+    stars: user.repositories.nodes.reduce((n: number, r: any) => n + r.stargazerCount, 0),
+    forks: user.repositories.nodes.reduce((n: number, r: any) => n + r.forkCount, 0),
+    createdAt: user.createdAt,
     total: cal.totalContributions,
     privateTotal: user.year.restrictedContributionsCount,
     week: {
@@ -98,8 +113,8 @@ export async function fetchProfile(login: string, token: string, now = new Date(
   const from = new Date(now.getTime() - 6 * 864e5);
   from.setUTCHours(0, 0, 0, 0);
   const merged = `author:${login} type:pr is:merged is:public`;
-  const main = await graphql(QUERY, { login, from: from.toISOString(), merged }, token);
+  const main = await graphql(QUERY, { login, from: from.toISOString(), merged, outside: `${merged} -user:${login}`, reviewed: `reviewed-by:${login} -author:${login} type:pr is:public`, closed: `author:${login} type:issue is:closed is:public` }, token);
   const years = main.user.year.contributionYears.map(Number).slice(0, 12);
   const history = years.length ? (await graphql(historyQuery(years), { login }, token)).user : {};
-  return normalize(main.user, history, main.merged.issueCount);
+  return normalize(main.user, history, { mergedPrs: main.merged.issueCount, outsidePrs: main.outside.issueCount, reviewed: main.reviewed.issueCount, closedIssues: main.closed.issueCount });
 }

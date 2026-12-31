@@ -1,17 +1,21 @@
-// 어종 그림을 텍스처로 삼아 3D 몸통에 입히고, 헤엄(16프레임)과 회전(12프레임)을 스프라이트로 굽는다.
-// 사용: node tools/render-fish.mjs <출력 폴더> <어종 키...>
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// 어종 그림을 텍스처로 삼아 3D 몸통에 입히고, 헤엄과 회전을 스프라이트로 굽는다.
+// 게, 문어처럼 물고기 몸이 아닌 생물은 critters.mjs 의 3D 모델을 쓴다.
+// 사용: node tools/render-fish.mjs <출력 폴더> [어종 키...]   (macOS Chrome 과 cwebp 필요)
+import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { Art, along } from '../src/aquarium/draw.ts';
 import { TIERS } from '../src/aquarium/fish.ts';
+import { RESIDENTS } from '../src/aquarium/residents.ts';
+import { CRITTERS, critterPage } from './critters.mjs';
 
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const [out, ...picked] = process.argv.slice(2);
 // 화면 범위(어종 좌표), 두께 비율, 흔들림, 비늘 크기, 프레임 너비
 // limb: 0 가슴지느러미, 1 가오리 날개, 2 거북 앞발 / pitch: 내려다보는 각도 / vert: 고래처럼 위아래로 헤엄 / fill: 배에 드는 반사광
-const BIG = { swim: 24, turn: 16 }, STD = { swim: 14, turn: 12 };
+const BIG = { swim: 20, turn: 12 }, STD = { swim: 12, turn: 9 };
 const base = { box: [-128, -78, 112, 78], thick: 0.5, amp: 15, scale: 7, gloss: 0.55, limb: 0, pitch: 0.06, vert: 0, fill: 0, ...STD };
 const CFG = {
   tetra: { ...base, box: [-124, -60, 116, 60], thick: 0.5, scale: 6, w: 84, gloss: 0.8, fill: 0.5 },
@@ -20,14 +24,37 @@ const CFG = {
   tang: { ...base, thick: 0.4, scale: 5.5, w: 144, gloss: 0.7 },
   angel: { ...base, box: [-130, -170, 110, 174], thick: 0.26, amp: 13, scale: 6, w: 116, gloss: 0.7, fill: 0.4 },
   puffer: { ...base, box: [-126, -70, 114, 70], thick: 0.86, amp: 11, scale: 0, w: 152, gloss: 0.6, fill: 0.5 },
-  turtle: { ...base, ...BIG, box: [-120, -84, 120, 116], thick: 1.12, amp: 2.5, scale: 0, w: 204, gloss: 0.45, limb: 2, pitch: 0.26, fill: 0.3 },
-  manta: { ...base, ...BIG, box: [-152, -92, 112, 92], thick: 1.35, amp: 4, scale: 0, w: 240, gloss: 0.4, limb: 1, pitch: 0.56, fill: 0.3 },
-  shark: { ...base, ...BIG, box: [-128, -62, 112, 62], thick: 0.95, amp: 15, scale: 0, w: 340, gloss: 0.35, fill: 0.85 },
-  humpback: { ...base, ...BIG, box: [-136, -62, 112, 108], thick: 0.86, amp: 9, scale: 0, w: 340, gloss: 0.4, pitch: 0.14, vert: 1, fill: 0.85 },
+  turtle: { ...base, ...BIG, box: [-120, -84, 120, 116], thick: 1.12, amp: 2.5, scale: 0, w: 180, gloss: 0.45, limb: 2, pitch: 0.26, fill: 0.3 },
+  manta: { ...base, ...BIG, box: [-152, -92, 112, 92], thick: 1.35, amp: 4, scale: 0, w: 200, gloss: 0.4, limb: 1, pitch: 0.56, fill: 0.3 },
+  shark: { ...base, ...BIG, box: [-128, -62, 112, 62], thick: 0.95, amp: 15, scale: 0, w: 280, gloss: 0.35, fill: 0.85 },
+  humpback: { ...base, ...BIG, box: [-136, -62, 112, 108], thick: 0.86, amp: 9, scale: 0, w: 280, gloss: 0.4, pitch: 0.14, vert: 1, fill: 0.85 },
+
+  rabbit: { ...base, box: [-124, -76, 112, 70], thick: 0.42, scale: 5.5, w: 146, fill: 0.4 },
+  yellowtang: { ...base, box: [-120, -96, 112, 84], thick: 0.32, scale: 5, w: 132, fill: 0.3 },
+  chromis: { ...base, box: [-128, -68, 108, 72], thick: 0.5, scale: 6, w: 116, gloss: 0.8, fill: 0.3 },
+  eel: { ...base, box: [-134, -48, 124, 44], thick: 0.85, amp: 21, scale: 0, w: 230, gloss: 0.7, fill: 0.4 },
+  nautilus: { ...base, box: [-96, -78, 132, 82], thick: 0.72, amp: 1.5, scale: 0, w: 132, gloss: 0.7, fill: 0.5 },
+  lionfish: { ...base, box: [-134, -96, 116, 104], thick: 0.66, amp: 8, scale: 0, w: 140, fill: 0.4 },
+  sharpnose: { ...base, box: [-124, -58, 122, 56], thick: 0.66, amp: 10, scale: 0, w: 122, fill: 0.5 },
+  goby: { ...base, box: [-128, -54, 112, 46], thick: 0.86, amp: 15, scale: 4.5, w: 116, gloss: 0.8, fill: 0.5 },
+  mandarin: { ...base, box: [-132, -84, 110, 68], thick: 0.8, amp: 11, scale: 0, w: 128, gloss: 0.7, fill: 0.3 },
+  sailfish: { ...base, box: [-132, -106, 146, 62], thick: 0.75, amp: 14, scale: 0, w: 260, swim: 14, turn: 10, gloss: 0.7, fill: 0.6 },
+  firefish: { ...base, box: [-124, -116, 112, 46], thick: 0.7, amp: 14, scale: 4.5, w: 116, fill: 0.5 },
+  cardinal: { ...base, box: [-124, -70, 110, 64], thick: 0.5, scale: 6, w: 120, fill: 0.4 },
+  elephantfish: { ...base, box: [-134, -68, 120, 72], thick: 0.8, amp: 12, scale: 0, w: 180, gloss: 0.8, fill: 0.6 },
+  butterfly: { ...base, box: [-120, -92, 116, 86], thick: 0.28, amp: 12, scale: 5.5, w: 132, fill: 0.4 },
+  trevally: { ...base, box: [-126, -76, 110, 66], thick: 0.44, scale: 5, w: 150, gloss: 0.9, fill: 0.5 },
+  sardine: { ...base, box: [-122, -42, 110, 40], thick: 0.7, scale: 0, w: 44, swim: 8, turn: 6, gloss: 1, fill: 0.6 },
+  wrasse: { ...base, box: [-124, -40, 112, 38], thick: 0.74, amp: 12, scale: 0, w: 60, swim: 10, turn: 8, gloss: 0.8, fill: 0.4 },
+  dolphin: { ...base, box: [-134, -62, 118, 60], thick: 0.9, amp: 13, scale: 0, w: 176, swim: 16, turn: 0, gloss: 0.8, vert: 1, fill: 0.7 },
+  oarfish: { ...base, box: [-172, -58, 130, 54], thick: 0.5, amp: 20, scale: 0, w: 320, swim: 16, turn: 10, gloss: 1, fill: 0.6 },
+  coelacanth: { ...base, box: [-136, -76, 112, 76], thick: 0.74, amp: 9, scale: 8, w: 190, swim: 16, turn: 10, gloss: 0.4, fill: 0.4 },
+  greatwhite: { ...base, box: [-130, -68, 116, 68], thick: 0.92, amp: 14, scale: 0, w: 250, swim: 18, turn: 12, gloss: 0.45, fill: 0.9 },
 };
+for (const [k, c] of Object.entries(CRITTERS)) CFG[k] = { ...c, turn: 0 };
 
 function page(key) {
-  const c = CFG[key], sp = TIERS.flatMap((t) => t.species).find((s) => s.key === key), art = new Art(key);
+  const c = CFG[key], sp = [...TIERS.flatMap((t) => t.species), ...RESIDENTS].find((s) => s.key === key), art = new Art(key);
   art.albedo = true;
   const body = sp.draw(art), pecs = art.limb.svg;
   const [x0, y0, x1, y1] = c.box, TW = 1440, TH = Math.round((TW * (y1 - y0)) / (x1 - x0));
@@ -96,27 +123,30 @@ const load=s=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=
   for(const s of [-near,near]){g.uniform1f(U('side'),s);const pc=()=>{g.uniform1f(U('pecMode'),1);g.uniform1f(U('flap'),.62+.34*Math.sin(ph+s));g.uniform1f(U('ph2'),ph);g.bindTexture(g.TEXTURE_2D,tx[1]);g.drawElements(g.TRIANGLES,ix.length,g.UNSIGNED_INT,0)};const bd=()=>{g.uniform1f(U('pecMode'),0);g.bindTexture(g.TEXTURE_2D,tx[0]);g.drawElements(g.TRIANGLES,ix.length,g.UNSIGNED_INT,0)};if(s===near){bd();pc()}else{pc();bd()}}};
  const n=D.swim+D.turn,o=document.createElement('canvas');o.width=D.w*n;o.height=D.h;const q=o.getContext('2d');q.imageSmoothingQuality='high';const Y=.3;
  for(let i=0;i<n;i++){const turn=i>=D.swim,k=turn?(i-D.swim+1)/(D.turn+1):0,e=k*k*(3-2*k),yaw=-Y-e*(Math.PI-2*Y);draw(yaw,-(i/D.swim)*Math.PI*2);q.drawImage(c,i*D.w,0,D.w,D.h)}
- document.body.innerHTML='<pre id=r>'+o.toDataURL('image/webp',.7)+'</pre>';
+ document.body.innerHTML='<pre id=r>'+o.toDataURL('image/png')+'</pre>';
 })().catch(e=>{document.body.innerHTML='<pre id=e>'+(e.stack||e)+'</pre>'});
 </script>`;
 }
 
+const run = promisify(execFile), QUALITY = process.env.QUALITY ?? '62';
 const keys = picked.length ? picked : Object.keys(CFG);
 mkdirSync(out, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), 'gitscene-render-'));
+async function bake(key) {
+  const c = CFG[key], html = join(tmp, `${key}.html`), png = join(tmp, `${key}.png`), webp = join(out, `${key}.webp`);
+  writeFileSync(html, CRITTERS[key] ? critterPage(key) : page(key));
+  const { stdout } = await run(CHROME, ['--headless=new', `--use-angle=${process.env.ANGLE ?? 'metal'}`, `--user-data-dir=${tmp}/p-${key}`, '--virtual-time-budget=60000', '--dump-dom', `file://${html}`], { maxBuffer: 1 << 28, timeout: 180_000 });
+  const m = stdout.match(/data:image\/png;base64,([^<]+)<\/pre>/);
+  if (!m) throw new Error(`${key}: ${stdout.match(/<pre id="e">([^<]*)/)?.[1] ?? '렌더링 결과 없음'}`);
+  writeFileSync(png, Buffer.from(m[1], 'base64'));
+  await run('cwebp', ['-quiet', '-q', QUALITY, '-m', '6', '-pass', '6', '-alpha_q', '55', '-alpha_filter', 'best', png, '-o', webp]);
+  const h = Math.round((c.w * (c.box[3] - c.box[1])) / (c.box[2] - c.box[0]));
+  writeFileSync(join(out, `${key}.json`), JSON.stringify({ box: c.box, w: c.w, h, swim: c.swim, turn: c.turn }));
+  console.log(key, `${(statSync(webp).size / 1024).toFixed(1)}KB`);
+}
 try {
-  for (const key of keys) {
-    const f = join(tmp, `${key}.html`);
-    writeFileSync(f, page(key));
-    const dom = execFileSync(CHROME, ['--headless=new', `--use-angle=${process.env.ANGLE ?? 'metal'}`, `--user-data-dir=${tmp}/p`, '--virtual-time-budget=60000', '--dump-dom', `file://${f}`], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 180_000 }).toString();
-    const m = dom.match(/data:image\/webp;base64,([^<]+)<\/pre>/);
-    if (!m) throw new Error(`${key}: ${dom.match(/<pre id="e">([^<]*)/)?.[1] ?? '렌더링 결과 없음'}`);
-    const buf = Buffer.from(m[1], 'base64');
-    writeFileSync(join(out, `${key}.webp`), buf);
-    const c = CFG[key], h = Math.round((c.w * (c.box[3] - c.box[1])) / (c.box[2] - c.box[0]));
-    writeFileSync(join(out, `${key}.json`), JSON.stringify({ box: c.box, w: c.w, h, swim: c.swim, turn: c.turn }));
-    console.log(key, `${Math.round(buf.length / 1024)}KB`);
-  }
+  // Chrome 을 동시에 셋까지만 띄운다.
+  await Promise.all([0, 1, 2].map(async () => { while (keys.length) await bake(keys.shift()); }));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

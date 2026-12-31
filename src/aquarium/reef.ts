@@ -74,13 +74,13 @@ function anemone(seed: string) {
 const PALETTES: [string, string, string][] = [
   ['#e4837a', '#8d3b4c', '#ffe3d3'], ['#c8678f', '#6d2c5a', '#ffd3e2'], ['#dca45c', '#8a5230', '#fff0c9'], ['#8f7cc0', '#463a7c', '#e4dcff'], ['#6fa79a', '#2b5a5c', '#dcf5e4'],
 ];
-const KINDS = ['stag', 'fan', 'plate', 'brain', 'bush', 'tube', 'anem'] as const;
+const KINDS = ['stag', 'fan', 'plate', 'brain', 'bush', 'tube', 'bush'] as const;
 
 const HEROES = ['stag', 'brain', 'fan', 'bush', 'tube'] as const; // 언덕 꼭대기에 서는 종류
 
 export type YearBar = { year: string; count: number };
 /** 연도마다 언덕 하나. 활동이 많은 해일수록 높고 산호가 울창하다. */
-export function reef(a: Art, ys: YearBar[], login: string, W: number, H: number, floor: number, rock: [string, string]) {
+export function reef(a: Art, ys: YearBar[], login: string, W: number, H: number, floor: number, rock: [string, string], anemones = 0) {
   const max = Math.max(1, ...ys.map((y) => y.count)), r = rng(`reef:${login}`), slot = (W - 60) / Math.max(1, ys.length), used = new Set<string>();
   const v = ys.map((y) => Math.sqrt(y.count / max)), cx = ys.map((_, i) => 30 + slot * (i + 0.5));
   const pts: P[] = [[-20, floor + 6]];
@@ -101,6 +101,8 @@ export function reef(a: Art, ys: YearBar[], login: string, W: number, H: number,
     }
     labels += `<text x="${f1(cx[i])}" y="${H - 38}" text-anchor="middle" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#fff" opacity=".6">${y.year}</text>`;
   });
+  // 말미잘은 포크된 횟수를 뜻하므로 무작위로 심지 않는다.
+  for (let i = 0; i < anemones; i++) { const x = [430, 246, 610][i]; front += use('anem', x, ground(x) + 8, 0.5 - i * 0.06, [1, 3, 0][i], i === 1); }
   const make: Record<string, () => string> = { stag: () => branching('stag', 0.62, 4, 0.5), bush: () => branching('bush', 0.85, 3, 0.75), fan: () => seaFan('fan'), plate: () => plates(a), brain: () => brain(a), tube: () => tubes(a, 'tube'), anem: () => anemone('anem') };
   const defs = [...used].map((k) => `<g id="c-${k}">${make[k]()}</g>`).join('');
   const edge = curve(pts), body = `${edge}V${H}H-20z`;

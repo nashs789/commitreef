@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { computeStats } from '../src/stats.ts';
 import { demoProfile } from '../src/demo.ts';
-import { NotFoundError } from '../src/github.ts';
+import { normalize, NotFoundError } from '../src/github.ts';
 import { createApp } from '../src/server.ts';
 import { raid } from '../src/scenes/raid.ts';
 import { SCENES } from '../src/scenes/index.ts';
-import { catchOf } from '../src/scenes/aquarium.ts';
+import { castOf } from '../src/aquarium/cast.ts';
+import { RESIDENTS } from '../src/aquarium/residents.ts';
+import { spriteDefs } from '../src/aquarium/sprites.ts';
+import { catchOf, tank } from '../src/scenes/aquarium.ts';
 import { generate } from '../src/cli.ts';
 import { Store } from '../src/store.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -39,6 +42,33 @@ test('수족관: 활동 수가 크기를 정하고, 같은 날의 물고기는 �
   const tier = (count: number) => catchOf('someone', { date: '2026-12-31', count })?.tier;
   assert.deepEqual([0, 1, 2, 3, 5, 6, 9, 10, 19, 20, 99].map(tier), [undefined, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   assert.deepEqual(catchOf('Someone', { date: '2026-12-31', count: 7 }), catchOf('someone', { date: '2026-12-31', count: 7 }));
+});
+
+test('주민: 언어 비율과 활동 기록이 종류와 수를 정하고, 0 이면 나오지 않는다', () => {
+  const none = { ...demoProfile('idle', now)!, languages: [], stars: 0, forks: 0, followers: 0, mergedPrs: 0, outsidePrs: 0, reviewed: 0, closedIssues: 0 };
+  assert.deepEqual(castOf(none), { languages: [], starfish: 0, sardines: 0, wrasses: 0, shrimps: 0, anemones: 0, chest: 0, octopus: false, dolphin: false, legend: null });
+  const lang = (name: string, size: number) => ({ name, size, color: '#123456' });
+  const c = castOf({ ...none, languages: [lang('Java', 5), lang('HTML', 3), lang('CSS', 3), lang('Zig', 1), lang('C', 0.5)], stars: 50, mergedPrs: 100, followers: 9 });
+  assert.deepEqual(c.languages.map((l) => [l.language, l.species.key, l.count]), [['HTML/CSS', 'butterfly', 3], ['Java', 'rabbit', 2], ['Zig', 'trevally', 1]]);
+  assert.deepEqual([c.starfish, c.chest, c.octopus, c.sardines], [3, 2, true, 5]);
+  assert.equal(castOf({ ...none, createdAt: '2016-01-01T00:00:00Z' }).legend?.key, 'coelacanth');
+});
+
+test('모든 주민은 구운 그림이 있고, 어떤 언어 조합도 그려진다', () => {
+  for (const sp of RESIDENTS) assert.ok(spriteDefs(sp.key).defs.includes('data:image/webp'), sp.key);
+  const base = demoProfile('busy', now)!, names = ['Java', 'JavaScript', 'TypeScript', 'Python', 'C', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'Swift', 'Dart', 'Ruby', 'PHP', 'Shell', 'HTML', 'Zig', 'A<b>&"'];
+  for (let i = 0; i < names.length; i += 3) {
+    const out = tank({ ...base, languages: names.slice(i, i + 3).map((name) => ({ name, size: 1, color: '#dea584' })) }, 'day').replace(/base64,[^"]+/g, '');
+    assert.doesNotMatch(out, /NaN|undefined|Infinity|A<b>/);
+  }
+});
+
+test('GitHub 응답: 언어는 용량이 아니라 레포별 비율로 합친다', () => {
+  const repo = (langs: [string, number][]) => ({ name: 'r', stargazerCount: 2, forkCount: 1, pushedAt: '', primaryLanguage: null, languages: { edges: langs.map(([name, size]) => ({ size, node: { name, color: null } })) } });
+  const user = { login: 'a', createdAt: '2020-01-01T00:00:00Z', followers: { totalCount: 0 }, year: { restrictedContributionsCount: 0, contributionCalendar: { totalContributions: 0, weeks: [] } }, week: {}, repositories: { nodes: [repo([['C', 1e9]]), repo([['Go', 10]]), repo([['Go', 30], ['C', 10]]), repo([])] } };
+  const p = normalize(user, {}, { mergedPrs: 0, outsidePrs: 0, reviewed: 0, closedIssues: 0 });
+  assert.deepEqual(p.languages.map((l) => [l.name, l.size]), [['Go', 1.75], ['C', 1.25]]);
+  assert.deepEqual([p.stars, p.forks], [8, 4]);
 });
 
 test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 거절한다', async () => {
