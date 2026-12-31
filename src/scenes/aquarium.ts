@@ -178,9 +178,12 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const surface = `<g class="wv"><path d="${wave}V${SURFACE + 7}H0z" fill="#fff" opacity=".16"/><path d="${wave}" stroke="#fff" stroke-width="1.2" stroke-opacity=".75" fill="none"/></g>`;
 
   // 병합된 PR: 상자 → 상자를 지키는 문어 → 금화가 든 열린 상자
-  const wood = (x: string, y: string) => a.linear([0, -17], [0, 14], [[0, x], [1, y]]);
-  const lid = cast.chest === 2 ? `<g transform="translate(-1 -4) rotate(-24 -21 0)"><path d="M-21-3C-21-20 21-20 21-3z" fill="${wood('#7a5436', '#3a2417')}"/><path d="M-16-14v11M16-14v11" stroke="#b99655" stroke-width="2.6"/></g><path d="M-20-3Q-14-11-7-8Q0-14 7-8Q14-11 20-3z" fill="#f2b92e"/><g fill="#ffe07a" stroke="#a8740e" stroke-width=".6"><circle cx="-12" cy="-6" r="3"/><circle cx="-4" cy="-8" r="3"/><circle cx="4" cy="-7.5" r="3"/><circle cx="12" cy="-6" r="3"/><circle cx="0" cy="-5" r="3"/><circle cx="-25" cy="13" r="2.6"/><circle cx="-31" cy="14.5" r="2.4"/></g><circle class="gl" cx="4" cy="-10" r="1.6" fill="#fff"/>` : `<path d="M-21-5C-21-20 21-20 21-5z" fill="${wood('#8a6242', '#4b301f')}"/><path d="M-16-15v11M16-15v11" stroke="#b99655" stroke-width="2.6"/>`;
-  const chest = cast.chest ? `<g transform="translate(768 349) rotate(-6) scale(.9)"><ellipse cy="15" rx="30" ry="4" fill="#020a16" opacity=".4"/>${lid}<path d="M-22-3H22V14H-22z" fill="${a.linear([0, -3], [0, 14], [[0, '#6d482e'], [1, '#33211a']])}"/><path d="M-22 2.5H22M-22 8H22" stroke="#20130d" stroke-width=".8" stroke-opacity=".6"/><path d="M-22-3H22" stroke="#ffdf8a" stroke-width="1.6"/><path d="M-16-3v17M16-3v17" stroke="#b99655" stroke-width="2.6"/><path d="M-3.5-5h7v8h-7z" fill="#d8b365"/><circle cy="-1.2" r="1.2" fill="#2a1a10"/></g>` : '';
+  let chest = '';
+  if (cast.chest) {
+    const key = `chest-${cast.chest}`;
+    sheets.set(key, spriteDefs(key));
+    chest = `<g transform="translate(766 345)"><ellipse cy="17" rx="29" ry="4.5" fill="#020a16" opacity=".4"/><g transform="scale(.84)"><use href="#i-${key}"/></g>${cast.chest === 2 ? '<circle class="gl" cx="5" cy="-7" r="1.5" fill="#fff"/><circle class="gl" cx="-9" cy="-4" r="1.1" fill="#fff" style="animation-delay:-1.4s"/>' : ''}</g>`;
+  }
   if (cast.octopus) floor += sit(FRIENDS.octopus, 712, 333);
 
   // 희귀종이 살면 이름을 보여준다. 아이디가 길어 자리가 없으면 언어부터 뺀다.
