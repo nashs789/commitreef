@@ -1,4 +1,4 @@
-// tools/render-fish.mjs 가 미리 구운 3D 프레임. 앞쪽 swim 장은 헤엄 반복, 뒤쪽 turn 장은 오른쪽 → 왼쪽 회전이다.
+// tools/render-fish.mjs 가 미리 구운 3D 프레임. 앞쪽 swim 장은 헤엄 반복, 뒤쪽 turn 장은 오른쪽 → 왼쪽 회전이다. 한 장짜리는 움직이지 않는다.
 import { existsSync, readFileSync } from 'node:fs';
 
 const DIR = new URL('../../assets/fish/', import.meta.url);
@@ -26,7 +26,7 @@ export function spriteDefs(key: string) {
   const stops: string[] = [];
   for (const half of [0, 0.5]) for (let i = 0; i < m.turn; i++) stops.push(`${+((half + T0 + ((T1 - T0) * i) / m.turn) * 100).toFixed(3)}%{transform:translateX(${-(m.swim + i) * w}px)}`);
   return {
-    css: `@keyframes s-${key}{to{transform:translateX(${-m.swim * w}px)}}.s-${key}{animation:s-${key} 1s steps(${m.swim}) infinite}@keyframes t-${key}{0%{transform:translateX(${-m.swim * w}px)}${stops.join('')}}.t-${key}{animation:t-${key} 30s steps(1) infinite}`,
+    css: n === 1 ? '' : `@keyframes s-${key}{to{transform:translateX(${-m.swim * w}px)}}.s-${key}{animation:s-${key} 1s steps(${m.swim}) infinite}@keyframes t-${key}{0%{transform:translateX(${-m.swim * w}px)}${stops.join('')}}.t-${key}{animation:t-${key} 30s steps(1) infinite}`,
     defs: `<image id="i-${key}" x="${x0}" y="${y0}" width="${w * n}" height="${y1 - y0}" preserveAspectRatio="none" href="data:image/webp;base64,${data}"/>`,
   };
 }
