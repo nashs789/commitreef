@@ -97,6 +97,18 @@ test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 
   }
 });
 
+test('영어와 한국어 README 의 설정 코드, 그림, 입력값이 같다', () => {
+  const parts = (file: string) => {
+    const md = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const all = (re: RegExp) => [...md.matchAll(re)].map((m) => m[1]);
+    return { code: all(/```(?:yaml|html)\n([\s\S]*?)```/g), images: all(/(docs\/species\/[^"]+" width="\d+)"/g), inputs: all(/^\| `(\w+)` \|/gm) };
+  };
+  const en = parts('README.md');
+  assert.deepEqual([en.code.length, en.inputs.length], [2, 4]);
+  assert.ok(en.images.length > 50);
+  assert.deepEqual(parts('README.ko.md'), en);
+});
+
 test('업로드: 전용 브랜치는 커밋 하나로 덮어쓰고, 기본 브랜치와 남의 파일은 지킨다', () => {
   const dir = mkdtempSync(join(tmpdir(), 'commitreef-'));
   const remote = join(dir, 'remote.git'), work = join(dir, 'work');
