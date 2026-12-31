@@ -1,6 +1,9 @@
 // 물고기 몸이 아닌 생물의 3D 모델. 거리장(SDF)을 WebGL 에서 따라가며 그린다. y 는 위, z 는 보는 사람 쪽.
 // box: 화면 범위(그림 좌표, y 는 아래), ph: 한 주기 0~2π, map: 가장 가까운 거리와 색(gC)을 정한다.
+import { SCENERY } from './scenery.mjs';
+
 export const CRITTERS = {
+  ...SCENERY,
   starfish: { box: [-52, -40, 52, 40], w: 60, swim: 1, pitch: 0.2, glsl: `
     float map(vec3 p){ p=rx(p,.5); float a=atan(p.y,p.x),k=6.28318/5.,s=mod(a+k*.5+.314,k)-k*.5,r=length(p.xy); vec2 q=r*vec2(cos(s),sin(s));
       float d=cap(vec3(q,p.z*1.25),vec3(0.),vec3(39.,0.,-3.),13.,4.2); float b=length(vec2(mod(q.x,7.)-3.5,q.y)); float c=length(vec2(mod(q.x+3.5,7.)-3.5,abs(q.y)-5.2+q.x*.07));
@@ -90,7 +93,10 @@ export const CRITTERS = {
 };
 
 export function critterPage(key) {
-  const c = CRITTERS[key], [x0, y0, x1, y1] = c.box, h = Math.round((c.w * (y1 - y0)) / (x1 - x0));
+  const c = CRITTERS[key], [x0, y0, x1, y1] = c.box;
+  // 속이 비치는 생물: 앞에서 뒤로 가며 색과 불투명도를 쌓는다.
+  const GLOW = `void main(){ vec2 u=gl_FragCoord.xy/res; vec3 ro=vec3(mix(${x0}.,${x1}.,u.x),mix(${-y1}.,${-y0}.,u.y),62.); vec4 a=vec4(0.); for(int i=0;i<200;i++){ vec4 g=glow(mdl(ro-vec3(0.,0.,float(i)*.62))); float k=clamp(g.a,0.,1.)*(1.-a.a); if(g.a>0.)a+=vec4(g.rgb/g.a*k,k); if(a.a>.98)break; } o=a; }`;
+  const h = Math.round((c.w * (y1 - y0)) / (x1 - x0));
   const fs = `#version 300 es
 precision highp float; uniform vec2 res; uniform float ph,yaw; out vec4 o; vec3 gC;
 vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y+s*p.z,-s*p.y+c*p.z);} vec3 rz(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
@@ -100,13 +106,13 @@ float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)
 ${c.glsl}
 float caus(vec2 p,float t){float c=0.;for(int i=0;i<3;i++){float f=float(i);p+=vec2(sin(p.y*.9+t+f*2.1),cos(p.x*1.1-t+f));c+=1./(.35+abs(sin(p.x+f)+cos(p.y)));}return pow(c/5.2,2.6);}
 vec3 yw(vec3 p){float c=cos(yaw),s=sin(yaw);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);} vec3 mdl(vec3 p){return yw(rx(p,${c.pitch.toFixed(2)}));}
-void main(){ vec2 u=gl_FragCoord.xy/res; vec3 ro=vec3(mix(${x0}.,${x1}.,u.x),mix(${-y1}.,${-y0}.,u.y),160.),rd=vec3(0.,0.,-1.); float T=0.; bool hit=false; vec3 p;
+${/vec4 glow\(/.test(c.glsl) ? GLOW : `void main(){ vec2 u=gl_FragCoord.xy/res; vec3 ro=vec3(mix(${x0}.,${x1}.,u.x),mix(${-y1}.,${-y0}.,u.y),160.),rd=vec3(0.,0.,-1.); float T=0.; bool hit=false; vec3 p;
  for(int i=0;i<150;i++){ p=mdl(ro+rd*T); float d=map(p); if(d<.06){hit=true;break;} T+=d; if(T>330.)break; }
  if(!hit){o=vec4(0.);return;} map(p); vec3 al=pow(gC,vec3(1.9)); vec2 e=vec2(.25,0.); vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));
  vec3 L=normalize(vec3(.25,1.,.6)),V=mdl(vec3(0.,0.,1.)); L=yw(L); float dif=max(0.,(dot(n,L)+.25)/1.25),ao=clamp(.35+.65*(map(p+n*6.)/6.),.3,1.); ao*=clamp(.45+.55*(map(p+L*14.)/9.),.45,1.);
  vec3 amb=mix(vec3(.05,.1,.17),vec3(.26,.42,.5),n.y*.5+.5); float gl=dot(al,vec3(1.))<.05?3.:1.,sp=pow(max(0.,dot(n,normalize(L+V))),gl>1.?20.:38.)*.32*gl,fr=pow(1.-max(0.,dot(n,V)),3.);
  vec3 col=al*(amb*.95+vec3(1.,.95,.86)*dif*1.2)*ao+al*caus(p.xz*.09,ph)*max(0.,n.y)*.6+vec3(.85,.95,1.)*sp*ao+vec3(.16,.42,.58)*fr*.28*(n.y*.5+.6);
- col=pow(clamp(col,0.,1.),vec3(1./2.2)); o=vec4(col,1.); }`;
+ col=pow(clamp(col,0.,1.),vec3(1./2.2)); o=vec4(col,1.); }`}`;
   return `<body><script>const W=${c.w},H=${h},SW=${c.swim},N=${c.swim + (c.turn ?? 0)},Y=${c.yaw ?? 0},SS=4,FS=${JSON.stringify(fs)};
 try{ const c=document.createElement('canvas');c.width=W*SS;c.height=H*SS;const g=c.getContext('webgl2',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
  const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
