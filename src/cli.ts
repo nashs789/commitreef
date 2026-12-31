@@ -1,0 +1,32 @@
+// 낮·밤 수족관 SVG 를 파일로 만든다. GitHub Action 과 로컬에서 함께 쓴다.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { fetchProfile, NotFoundError, type Profile } from './github.ts';
+import { tank } from './scenes/aquarium.ts';
+
+const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
+
+export async function generate(login: string, dir: string, load: (login: string) => Promise<Profile>) {
+  if (!LOGIN.test(login)) throw new Error(`잘못된 아이디입니다: ${login}`);
+  const profile = await load(login);
+  mkdirSync(dir, { recursive: true });
+  return (['light', 'dark'] as const).map((theme) => {
+    const file = join(dir, `aquarium-${theme}.svg`);
+    writeFileSync(file, tank(profile, theme === 'light' ? 'day' : 'night'));
+    return file;
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  // Action 입력은 INPUT_ 환경 변수로, 로컬에서는 인자로 받는다.
+  const login = process.env.INPUT_USER || process.argv[2];
+  const token = process.env.INPUT_TOKEN || process.env.GITHUB_TOKEN;
+  try {
+    if (!login || !token) throw new Error('사용법: GITHUB_TOKEN=$(gh auth token) npm run generate -- 아이디 [폴더]');
+    for (const f of await generate(login, process.env.INPUT_OUTPUT || process.argv[3] || 'dist', (l) => fetchProfile(l, token))) console.log(f);
+  } catch (e) {
+    console.error(e instanceof NotFoundError ? `없는 사용자입니다: ${login}` : (e as Error).message);
+    process.exitCode = 1;
+  }
+}

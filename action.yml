@@ -1,0 +1,18 @@
+name: gitscene
+description: Turn GitHub contributions into an animated aquarium SVG for your README
+inputs:
+  user:
+    description: GitHub username
+    default: ${{ github.repository_owner }}
+  token:
+    description: Token used to read public contribution data
+    default: ${{ github.token }}
+  output:
+    description: Directory for aquarium-light.svg and aquarium-dark.svg
+    default: dist
+runs:
+  using: node24
+  main: src/cli.ts
+branding:
+  icon: droplet
+  color: blue
