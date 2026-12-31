@@ -10,6 +10,7 @@
     "start": "node src/server.ts",
     "generate": "node src/cli.ts",
     "test": "node --test",
+    "species-images": "node tools/species-images.mjs",
     "render-fish": "node tools/render-fish.mjs assets/fish"
   }
 }
