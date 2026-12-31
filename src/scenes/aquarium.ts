@@ -33,9 +33,9 @@ function morphFilter(m: Exclude<Morph, 'normal'>) {
 }
 
 const LIGHT = {
-  day: { sky: ['#eaf7fb', '#b9e2ee'], water: ['#7fd3dc', '#2f94b4', '#125a86', '#0a3558'], far: ['#2f86a6', '#1d6a8e'], rock: ['#5a6f7c', '#1b2f42'], ray: 0.2, kelp: ['#5d8f58', '#33633f'], veil: '#2b86aa', dark: 0 },
-  dusk: { sky: ['#ffe2bd', '#f7a58a'], water: ['#e9a08d', '#9a7396', '#4b4c80', '#1f2a55'], far: ['#7a6592', '#54507f'], rock: ['#6d6072', '#262a48'], ray: 0.17, kelp: ['#6d7a56', '#3d4d4a'], veil: '#72638f', dark: 0.06 },
-  night: { sky: ['#0d1633', '#23366a'], water: ['#24508a', '#143363', '#0b2147', '#06122b'], far: ['#173c69', '#102b52'], rock: ['#34486a', '#0c1a33'], ray: 0.07, kelp: ['#2f6257', '#1c4344'], veil: '#12305c', dark: 0.2 },
+  day: { sky: ['#eaf7fb', '#b9e2ee'], water: ['#7fd3dc', '#2f94b4', '#125a86', '#0a3558'], far: ['#2f86a6', '#1d6a8e'], rock: ['#5a6f7c', '#1b2f42'], ray: 0.2, veil: '#2b86aa', dark: 0 },
+  dusk: { sky: ['#ffe2bd', '#f7a58a'], water: ['#e9a08d', '#9a7396', '#4b4c80', '#1f2a55'], far: ['#7a6592', '#54507f'], rock: ['#6d6072', '#262a48'], ray: 0.17, veil: '#72638f', dark: 0.06 },
+  night: { sky: ['#0d1633', '#23366a'], water: ['#24508a', '#143363', '#0b2147', '#06122b'], far: ['#173c69', '#102b52'], rock: ['#34486a', '#0c1a33'], ray: 0.07, veil: '#12305c', dark: 0.2 },
 } as const;
 
 const CSS = `text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -45,7 +45,6 @@ ${SPRITE_CSS}
 @keyframes bb{50%{transform:translateY(8px)}}.bb{animation:bb 6s ease-in-out infinite}
 @keyframes gl{50%{opacity:.5}}.gl{animation:gl 3s ease-in-out infinite}
 @keyframes ry{50%{transform:skewX(-6deg);opacity:.6}}.ry{animation:ry 12s ease-in-out infinite}
-@keyframes wd{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(5deg)}}.wd{transform-box:fill-box;transform-origin:50% 100%;animation:wd 6s ease-in-out infinite}
 @keyframes up{0%{transform:translate(0,0);opacity:0}8%{opacity:.8}50%{transform:translate(5px,-145px)}90%{opacity:.5}100%{transform:translate(-3px,-285px);opacity:0}}.up{animation:up 10s linear infinite}
 @keyframes wk{0%,8%,100%{transform:translateX(var(--a))}46%,58%{transform:translateX(var(--b))}}.wk{animation:wk 26s linear infinite}@keyframes wf{0%{transform:scaleX(1)}52%{transform:scaleX(-1)}}.wf{animation:wf 26s steps(1) infinite}
 @keyframes dl{0%{transform:translate(-120px,150px) rotate(-8deg)}12%{transform:translate(180px,104px) rotate(-4deg)}24%{transform:translate(480px,120px) rotate(9deg)}38%,100%{transform:translate(930px,190px) rotate(6deg)}}.dl{animation:dl 46s linear -4s infinite}
@@ -161,6 +160,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   let rays = '';
   for (let i = 0; i < 9; i++) { const x = 40 + i * 88 + r() * 40, ww = 8 + r() * 26; rays += `<path class="ry" style="transform-origin:${f1(x)}px ${SURFACE}px;animation-delay:-${f1(i * 1.7)}s" d="M${f1(x)} ${SURFACE}h${f1(ww)}L${f1(x + ww * 2.4 - 74)} 350H${f1(x - 100)}z" fill="url(#ray)"/>`; }
   const rf = reef(a, years(p).slice(-8), p.login, W, H, FLOOR, [c.rock[0], c.rock[1]], cast.anemones);
+  sheets.set('kelp', spriteDefs('kelp'));
   for (const key of rf.images) sheets.set(key, spriteDefs(key));
 
   let motes = '';
@@ -199,7 +199,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const halo = (id: string, col: string, o: number) => `<radialGradient id="${id}"><stop stop-color="${col}" stop-opacity="${o}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
   const variants = new Set(all.map((f) => f.variant));
   const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '') + [...new Set(cast.languages.filter((l) => !isTinted(l.species)).map((l) => l.look.morph))].map((m) => (m === 'normal' ? '' : morphFilter(m))).join('') + cast.languages.map((l, i) => { if (!isTinted(l.species)) return ''; const v = [1, 3, 5].map((k) => parseInt(l.color.slice(k, k + 2), 16) / 255); return tint(`lang${i}`, v.map((x) => +(x * 0.12).toFixed(3)), v.map((x) => +(x * 0.8).toFixed(3)), v.map((x) => +(0.55 + x * 0.45).toFixed(3))); }).join('');
-  const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(20, 372, 170, 'k1', [c.kelp[0], c.kelp[1]], 0)}${kelp(784, 372, 150, 'k2', [c.kelp[0], c.kelp[1]], 2)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
+  const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(24, 372, 186)}${kelp(782, 372, 160, true)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
   const ray = `<linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${c.ray}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
   const title = `${esc(p.login)} aquarium: ${left}. ${right}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#tank)">${body}</g></svg>`;

@@ -48,14 +48,5 @@ export function farReef(seed: string, W: number, base: number, color: string, am
   return `<path d="${curve(pts)}V420H-20z" fill="${color}"/><path d="${sprigs}" stroke="${color}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
 }
 
-export function kelp(x: number, y: number, h: number, seed: string, c: [string, string], delay: number) {
-  const r = rng(seed); let out = '';
-  for (let s = 0; s < 3; s++) {
-    const hh = h * (0.62 + r() * 0.4), x0 = x + (s - 1) * 10, stem: P[] = [0, 0.25, 0.5, 0.75, 1].map((t) => [x0 + Math.sin(t * 5 + s * 2) * 7 * t, y - hh * t]);
-    let blades = '';
-    for (let i = 1; i < 11; i++) { const [px, py] = along(stem, i / 11), k = i % 2 ? 1 : -1, l = 17 * (1.1 - i / 15); blades += `M${f1(px)} ${f1(py)}q${f1(k * l * 0.4)} ${f1(-l * 0.62)} ${f1(k * l)} ${f1(-l * 0.72)}q${f1(-k * l * 0.2)} ${f1(l * 0.62)} ${f1(-k * l)} ${f1(l * 0.72)}`; }
-    out += `<g class="wd" style="animation-delay:-${f1(delay + s * 1.3)}s"><path d="${curve(stem)}" stroke="${c[1]}" stroke-width="2" fill="none"/><path d="${blades}" fill="${s === 1 ? c[0] : c[1]}"/></g>`;
-  }
-  return out;
-}
-
+/** 양옆에서 흔들리는 해초 */
+export const kelp = (x: number, y: number, height: number, flip = false) => `<g transform="translate(${x} ${y}) scale(${((flip ? -height : height) / 186).toFixed(3)} ${(height / 186).toFixed(3)})">${sprite('kelp', 6, flip ? 2.4 : 0)}</g>`;
