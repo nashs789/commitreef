@@ -5,8 +5,8 @@ import { Art, f1 } from '../aquarium/draw.ts';
 import { TIERS } from '../aquarium/fish.ts';
 import { SPRITE_CSS, sprite, spriteDefs } from '../aquarium/sprites.ts';
 import { farReef, jellyfish, kelp, reef } from '../aquarium/reef.ts';
-import { castOf } from '../aquarium/cast.ts';
-import { FRIENDS, isTinted, type Resident } from '../aquarium/residents.ts';
+import { castOf, type Morph } from '../aquarium/cast.ts';
+import { FRIENDS, isTinted, walksSideways, type Resident } from '../aquarium/residents.ts';
 import { hourIn } from './room.ts';
 import { years } from './kit.ts';
 
@@ -25,6 +25,13 @@ export function catchOf(login: string, d: Day): Catch | null {
 }
 const speciesOf = (c: Catch) => TIERS[c.tier].species[c.kind];
 
+/** 개체 색감. 어종과 언어를 알아볼 수 있을 만큼만 바꾼다. 채도, 밝기, 붉은 기 */
+const MORPH: Record<Exclude<Morph, 'normal'>, [number, number, number]> = { deep: [1.25, 0.8, 0], pale: [0.72, 1.2, 0], warm: [1.05, 1.02, 0.13] };
+function morphFilter(m: Exclude<Morph, 'normal'>) {
+  const [sat, light, warm] = MORPH[m];
+  return `<filter id="m-${m}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="${sat}"/><feComponentTransfer><feFuncR type="linear" slope="${light + warm}"/><feFuncG type="linear" slope="${light}"/><feFuncB type="linear" slope="${+(light - warm * 1.6).toFixed(2)}"/></feComponentTransfer></filter>`;
+}
+
 const LIGHT = {
   day: { sky: ['#eaf7fb', '#b9e2ee'], water: ['#7fd3dc', '#2f94b4', '#125a86', '#0a3558'], far: ['#2f86a6', '#1d6a8e'], rock: ['#5a6f7c', '#1b2f42'], ray: 0.2, kelp: ['#5d8f58', '#33633f'], veil: '#2b86aa', dark: 0 },
   dusk: { sky: ['#ffe2bd', '#f7a58a'], water: ['#e9a08d', '#9a7396', '#4b4c80', '#1f2a55'], far: ['#7a6592', '#54507f'], rock: ['#6d6072', '#262a48'], ray: 0.17, kelp: ['#6d7a56', '#3d4d4a'], veil: '#72638f', dark: 0.06 },
@@ -40,7 +47,7 @@ ${SPRITE_CSS}
 @keyframes ry{50%{transform:skewX(-6deg);opacity:.6}}.ry{animation:ry 12s ease-in-out infinite}
 @keyframes wd{0%,100%{transform:skewX(-4deg)}50%{transform:skewX(5deg)}}.wd{transform-box:fill-box;transform-origin:50% 100%;animation:wd 6s ease-in-out infinite}
 @keyframes up{0%{transform:translate(0,0);opacity:0}8%{opacity:.8}50%{transform:translate(5px,-145px)}90%{opacity:.5}100%{transform:translate(-3px,-285px);opacity:0}}.up{animation:up 10s linear infinite}
-@keyframes wk{0%,8%,100%{transform:translateX(var(--a))}46%,58%{transform:translateX(var(--b))}}.wk{animation:wk 26s linear infinite}
+@keyframes wk{0%,8%,100%{transform:translateX(var(--a))}46%,58%{transform:translateX(var(--b))}}.wk{animation:wk 26s linear infinite}@keyframes wf{0%{transform:scaleX(1)}52%{transform:scaleX(-1)}}.wf{animation:wf 26s steps(1) infinite}
 @keyframes dl{0%{transform:translate(-120px,150px) rotate(-8deg)}12%{transform:translate(180px,104px) rotate(-4deg)}24%{transform:translate(480px,120px) rotate(9deg)}38%,100%{transform:translate(930px,190px) rotate(6deg)}}.dl{animation:dl 46s linear -4s infinite}
 @keyframes wv{to{transform:translateX(-200px)}}.wv{animation:wv 12s linear infinite}
 @keyframes jf{50%{transform:translateY(-30px)}}.jf{animation:jf 11s ease-in-out infinite}@keyframes jp{50%{transform:scale(.88,1.08)}}.jp{animation:jp 2.8s ease-in-out infinite}
@@ -93,18 +100,25 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   });
 
   // 주민: 언어마다 한 종. 같은 종은 느슨하게 무리 짓는다.
-  let floor = '';
+  let floor = '', walkers = 0;
   cast.languages.forEach((l, i) => {
-    const sp = l.species, q = rng(`home:${p.login}:${l.language}`), dur = 40 + i * 7 + q() * 8, start = dur * ((0.16 + i * 0.31 + q() * 0.1) % 1), tinted = isTinted(sp);
-    const draw = (phase: number, t?: string) => (tinted ? `<g filter="url(#lang${i})">${art(sp, phase, t)}</g>` : art(sp, phase, t));
+    const sp = l.species, look = l.look, q = rng(`home:${p.id}:${l.language}`), dur = (40 + i * 7 + q() * 8) / look.pace, start = dur * ((0.16 + i * 0.31 + q() * 0.1) % 1), tinted = isTinted(sp);
+    const tone = tinted ? `lang${i}` : look.morph === 'normal' ? '' : `m-${look.morph}`;
+    const draw = (phase: number, t?: string) => (tone ? `<g filter="url(#${tone})">${art(sp, phase, t)}</g>` : art(sp, phase, t));
     for (let n = 0; n < l.count; n++) {
-      if (sp.home === 'floor') {
-        const x = [250, 470, 560, 130, 350, 400][i + n * 2 - (n > 1 ? 1 : 0)] + q() * 24;
-        floor += `<g class="wk" style="--a:${f1(x)}px;--b:${f1(x + 34 + q() * 20)}px;animation-delay:-${f1(q() * 20)}s"><g transform="translate(0 ${f1(341 + n * 3)}) scale(${(sp.size / 200 * 1.15).toFixed(3)})">${floorShadow}${draw(q() * 2)}</g></g>`;
+      if (sp.home === 'sand') {
+        const x = [205, 440, 600][i] + [0, 1, -1][n] * (sp.key === 'gardeneel' ? 26 : 78) + q() * 8, k = (sp.size / 200) * look.size * [1.1, 0.88, 0.96][n];
+        floor += `<g transform="translate(${f1(x)} ${f1(sp.key === 'gardeneel' ? 343 + n * 2 : 330 + n * 6)}) scale(${k.toFixed(3)})">${draw(q() * 3)}</g>`;
         continue;
       }
-      const big = sp.home === 'open', z = big ? 0.3 - n * 0.1 : 0.62 + ((n * 0.17 + i * 0.1) % 0.3), scale = (sp.size / 200) * (0.92 + z * 0.22) * (1 - n * 0.09), half = scale * 100;
-      const y = sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [122, 208, 168][i] + [0, 25, -23][n];
+      if (sp.home === 'floor') {
+        const delay = `animation-delay:-${f1(q() * 20)}s`, k = (sp.size / 200) * 1.15 * look.size;
+        const x = [250, 470, 590, 110, 360, 535][walkers++] + q() * 20;
+        floor += `<g class="wk" style="--a:${f1(x)}px;--b:${f1(x + 34 + q() * 20)}px;${delay}"><g transform="translate(0 ${f1(339 + n * 3)}) scale(${k.toFixed(3)})">${floorShadow}<g${walksSideways(sp) ? '' : ` class="wf" style="${delay}"`}>${draw(q() * 2)}</g></g></g>`;
+        continue;
+      }
+      const big = sp.home === 'open', z = big ? 0.3 - n * 0.1 : 0.62 + ((n * 0.17 + i * 0.1) % 0.3), scale = (sp.size / 200) * look.size * (0.92 + z * 0.22) * (1 - n * 0.09), half = scale * 100;
+      const y = (sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [122, 208, 168][i] + [0, 25, -23][n]) + look.depth * 8;
       cruise({ z, y, lo: half * 0.6 + n * 26 + q() * 14, hi: W - half * 0.6 - n * 22 - q() * 14, dur, delay: start + n * 2.7, scale, seed: `rb:${p.login}:${i}:${n}` }, draw, host < 0 && i === 0 && n === 0 ? cleaners(scale * 200) : undefined);
     }
   });
@@ -168,18 +182,22 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const chest = cast.chest ? `<g transform="translate(768 349) rotate(-6) scale(.9)"><ellipse cy="15" rx="30" ry="4" fill="#020a16" opacity=".4"/>${lid}<path d="M-22-3H22V14H-22z" fill="${a.linear([0, -3], [0, 14], [[0, '#6d482e'], [1, '#33211a']])}"/><path d="M-22 2.5H22M-22 8H22" stroke="#20130d" stroke-width=".8" stroke-opacity=".6"/><path d="M-22-3H22" stroke="#ffdf8a" stroke-width="1.6"/><path d="M-16-3v17M16-3v17" stroke="#b99655" stroke-width="2.6"/><path d="M-3.5-5h7v8h-7z" fill="#d8b365"/><circle cy="-1.2" r="1.2" fill="#2a1a10"/></g>` : '';
   if (cast.octopus) floor += sit(FRIENDS.octopus, 712, 333);
 
-  const left = [all.length ? `${all.length} fish in ${GUEST_DAYS} days` : `last ${GUEST_DAYS} days`, cast.languages.map((l) => esc(l.language)).join(', ')].filter(Boolean).join(' · ');
+  // 희귀종이 살면 이름을 보여준다. 아이디가 길어 자리가 없으면 언어부터 뺀다.
+  const rare = cast.languages.find((l) => l.rare)?.species.name;
+  const facts = [all.length ? `${all.length} fish in ${GUEST_DAYS} days` : `last ${GUEST_DAYS} days`, cast.languages.map((l) => l.language).join(', '), rare ? `★ ${rare}` : ''].filter(Boolean);
+  while (facts.length > 1 && p.login.length * 9 + facts.join(' · ').length * 6.3 > 520) facts.splice(1, 1);
+  const left = esc(facts.join(' · '));
   const date = newest ? new Date(newest.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
   const tag = { normal: '', gold: 'Golden ', glow: 'Glowing ' }[newest?.variant ?? 'normal'];
   const name = newest ? (tag ? tag + speciesOf(newest).name.toLowerCase() : speciesOf(newest).name) : '';
   const right = newest ? `${name}, ${date}` : 'A quiet sea';
-  const label = `<rect y="${H - 78}" width="${W}" height="78" fill="${a.linear([0, H - 78], [0, H], [[0, '#020b18', 0], [1, '#020b18', 0.82]])}"/>${rf.labels}<text x="20" y="${H - 14}" font-size="14" font-weight="650" fill="#fff">${esc(p.login)}<tspan dx="9" font-size="11.5" font-weight="400" fill="#c4dde6">${left}</tspan></text><text x="${W - 20}" y="${H - 14}" text-anchor="end" font-size="11.5" fill="#c4dde6">${newest ? 'Latest catch ' : ''}<tspan font-weight="650" fill="#fff">${right}</tspan></text>`;
+  const label = `<rect y="${H - 78}" width="${W}" height="78" fill="${a.linear([0, H - 78], [0, H], [[0, '#020b18', 0], [1, '#020b18', 0.82]])}"/>${rf.labels}<text x="20" y="${H - 14}" font-size="14" font-weight="650" fill="#fff">${esc(p.login)}<tspan dx="9" font-size="11.5" font-weight="400" fill="#c4dde6">${left.replace(/★.*/, '<tspan font-weight="650" fill="#ffd97a">$&</tspan>')}</tspan></text><text x="${W - 20}" y="${H - 14}" text-anchor="end" font-size="11.5" fill="#c4dde6">${newest ? 'Latest catch ' : ''}<tspan font-weight="650" fill="#fff">${right}</tspan></text>`;
 
   // 황금·야광 변종은 명암을 유지한 채 색만 바꾼다.
   const tint = (id: string, lo: number[], mid: number[], hi: number[]) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${['R', 'G', 'B'].map((ch, i) => `<feFunc${ch} type="table" tableValues="${lo[i]} ${mid[i]} ${hi[i]}"/>`).join('')}</feComponentTransfer></filter>`;
   const halo = (id: string, col: string, o: number) => `<radialGradient id="${id}"><stop stop-color="${col}" stop-opacity="${o}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
   const variants = new Set(all.map((f) => f.variant));
-  const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '') + cast.languages.map((l, i) => { if (!isTinted(l.species)) return ''; const v = [1, 3, 5].map((k) => parseInt(l.color.slice(k, k + 2), 16) / 255); return tint(`lang${i}`, v.map((x) => +(x * 0.12).toFixed(3)), v.map((x) => +(x * 0.8).toFixed(3)), v.map((x) => +(0.55 + x * 0.45).toFixed(3))); }).join('');
+  const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '') + [...new Set(cast.languages.filter((l) => !isTinted(l.species)).map((l) => l.look.morph))].map((m) => (m === 'normal' ? '' : morphFilter(m))).join('') + cast.languages.map((l, i) => { if (!isTinted(l.species)) return ''; const v = [1, 3, 5].map((k) => parseInt(l.color.slice(k, k + 2), 16) / 255); return tint(`lang${i}`, v.map((x) => +(x * 0.12).toFixed(3)), v.map((x) => +(x * 0.8).toFixed(3)), v.map((x) => +(0.55 + x * 0.45).toFixed(3))); }).join('');
   const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(20, 372, 170, 'k1', [c.kelp[0], c.kelp[1]], 0)}${kelp(784, 372, 150, 'k2', [c.kelp[0], c.kelp[1]], 2)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
   const ray = `<linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${c.ray}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
   const title = `${esc(p.login)} aquarium: ${left}. ${right}`;

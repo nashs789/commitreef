@@ -8,7 +8,7 @@ import { createApp } from '../src/server.ts';
 import { raid } from '../src/scenes/raid.ts';
 import { SCENES } from '../src/scenes/index.ts';
 import { castOf } from '../src/aquarium/cast.ts';
-import { RESIDENTS } from '../src/aquarium/residents.ts';
+import { pickResident, RESIDENTS } from '../src/aquarium/residents.ts';
 import { spriteDefs } from '../src/aquarium/sprites.ts';
 import { catchOf, tank } from '../src/scenes/aquarium.ts';
 import { generate } from '../src/cli.ts';
@@ -49,23 +49,34 @@ test('주민: 언어 비율과 활동 기록이 종류와 수를 정하고, 0 �
   assert.deepEqual(castOf(none), { languages: [], starfish: 0, sardines: 0, wrasses: 0, shrimps: 0, anemones: 0, chest: 0, octopus: false, dolphin: false, legend: null });
   const lang = (name: string, size: number) => ({ name, size, color: '#123456' });
   const c = castOf({ ...none, languages: [lang('Java', 5), lang('HTML', 3), lang('CSS', 3), lang('Zig', 1), lang('C', 0.5)], stars: 50, mergedPrs: 100, followers: 9 });
-  assert.deepEqual(c.languages.map((l) => [l.language, l.species.key, l.count]), [['HTML/CSS', 'butterfly', 3], ['Java', 'rabbit', 2], ['Zig', 'trevally', 1]]);
+  assert.deepEqual(c.languages.map((l) => [l.language, l.count]), [['HTML/CSS', 3], ['Java', 2], ['Zig', 1]]);
+  assert.deepEqual([c.languages[0].species.key, c.languages[2].species.key], ['butterfly', 'trevally']);
   assert.deepEqual([c.starfish, c.chest, c.octopus, c.sardines], [3, 2, true, 5]);
   assert.equal(castOf({ ...none, createdAt: '2016-01-01T00:00:00Z' }).legend?.key, 'coelacanth');
+});
+
+test('언어 어종 뽑기: 비율은 약 60/30/10 이고, 사람마다 다르지만 같은 계정은 늘 같다', () => {
+  const n = 6000, count = new Map<string, number>();
+  for (let id = 1; id <= n; id++) { const { species, rare } = pickResident('Java', id); count.set(species.key, (count.get(species.key) ?? 0) + 1); assert.equal(rare, species.key === 'seahorse'); }
+  for (const [key, want] of [['rabbit', 0.6], ['banggai', 0.3], ['seahorse', 0.1]] as const) assert.ok(Math.abs(count.get(key)! / n - want) < 0.03, `${key} ${count.get(key)! / n}`);
+  const p = { ...demoProfile('busy', now)!, id: 123 };
+  assert.deepEqual(castOf(p), castOf({ ...p, login: 'renamed' })); // 아이디를 바꿔도 유지된다
+  const looks = new Set(Array.from({ length: 200 }, (_, id) => JSON.stringify(castOf({ ...p, id }).languages.map((l) => [l.species.key, l.look.morph]))));
+  assert.ok(looks.size > 150, String(looks.size));
 });
 
 test('모든 주민은 구운 그림이 있고, 어떤 언어 조합도 그려진다', () => {
   for (const sp of RESIDENTS) assert.ok(spriteDefs(sp.key).defs.includes('data:image/webp'), sp.key);
   const base = demoProfile('busy', now)!, names = ['Java', 'JavaScript', 'TypeScript', 'Python', 'C', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'Swift', 'Dart', 'Ruby', 'PHP', 'Shell', 'HTML', 'Zig', 'A<b>&"'];
-  for (let i = 0; i < names.length; i += 3) {
-    const out = tank({ ...base, languages: names.slice(i, i + 3).map((name) => ({ name, size: 1, color: '#dea584' })) }, 'day').replace(/base64,[^"]+/g, '');
+  for (let i = 0; i < names.length * 8; i += 3) {
+    const out = tank({ ...base, id: i, languages: [0, 1, 2].map((k) => names[(i + k) % names.length]).map((name) => ({ name, size: 1, color: '#dea584' })) }, 'day').replace(/base64,[^"]+/g, '');
     assert.doesNotMatch(out, /NaN|undefined|Infinity|A<b>/);
   }
 });
 
 test('GitHub 응답: 언어는 용량이 아니라 레포별 비율로 합친다', () => {
   const repo = (langs: [string, number][]) => ({ name: 'r', stargazerCount: 2, forkCount: 1, pushedAt: '', primaryLanguage: null, languages: { edges: langs.map(([name, size]) => ({ size, node: { name, color: null } })) } });
-  const user = { login: 'a', createdAt: '2020-01-01T00:00:00Z', followers: { totalCount: 0 }, year: { restrictedContributionsCount: 0, contributionCalendar: { totalContributions: 0, weeks: [] } }, week: {}, repositories: { nodes: [repo([['C', 1e9]]), repo([['Go', 10]]), repo([['Go', 30], ['C', 10]]), repo([])] } };
+  const user = { databaseId: 7, login: 'a', createdAt: '2020-01-01T00:00:00Z', followers: { totalCount: 0 }, year: { restrictedContributionsCount: 0, contributionCalendar: { totalContributions: 0, weeks: [] } }, week: {}, repositories: { nodes: [repo([['C', 1e9]]), repo([['Go', 10]]), repo([['Go', 30], ['C', 10]]), repo([])] } };
   const p = normalize(user, {}, { mergedPrs: 0, outsidePrs: 0, reviewed: 0, closedIssues: 0 });
   assert.deepEqual(p.languages.map((l) => [l.name, l.size]), [['Go', 1.75], ['C', 1.25]]);
   assert.deepEqual([p.stars, p.forks], [8, 4]);

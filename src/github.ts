@@ -2,6 +2,7 @@
 export type Day = { date: string; count: number };
 export type Repo = { name: string; stars: number; pushedAt: string; language: string | null; color: string };
 export type Profile = {
+  id: number; // 계정 고유 번호. 아이디를 바꿔도 그대로다
   login: string;
   days: Day[]; // 과거 → 오늘, 약 1년
   total: number;
@@ -28,7 +29,7 @@ const QUERY = `query($login:String!,$from:DateTime!,$merged:String!,$outside:Str
   closed:search(query:$closed,type:ISSUE){ issueCount }
   merged:search(query:$merged,type:ISSUE){ issueCount }
   user(login:$login){
-    login createdAt followers{ totalCount }
+    databaseId login createdAt followers{ totalCount }
     year:contributionsCollection{
       contributionYears
       restrictedContributionsCount
@@ -69,6 +70,7 @@ export function normalize(user: any, historyByYear: any, counts: Pick<Profile, '
     }
   }
   return {
+    id: user.databaseId,
     login: user.login,
     days,
     history: Object.keys(historyByYear).sort().flatMap((k) => toDays(historyByYear[k].contributionCalendar)).filter((d) => d.date <= today),

@@ -1,22 +1,53 @@
 # gitscene
 
-GitHub 활동이 README 속 살아 있는 수족관이 됩니다.
+Turn your GitHub activity into a living aquarium for your README.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nashs789/gitscene/output/aquarium-dark.svg">
-  <img alt="nashs789의 커밋 수족관" src="https://raw.githubusercontent.com/nashs789/gitscene/output/aquarium-light.svg" width="100%">
+  <img alt="nashs789's commit aquarium" src="https://raw.githubusercontent.com/nashs789/gitscene/output/aquarium-light.svg" width="100%">
 </picture>
 
-- 최근 14일 동안 **활동한 날마다 물고기 한 마리**가 헤엄칩니다. 활동이 많은 날일수록 큰 물고기가 됩니다.
-- 많이 쓰는 **언어 3개**에 맞는 주민이 삽니다. Java는 자바독가시치, Rust는 붉은 게, C는 앵무조개입니다.
-- 스타는 불가사리, 팔로워는 정어리 떼, 병합된 PR은 보물상자와 문어가 됩니다. 100일 연속 활동 같은 기록에는 전설의 생물이 나타납니다. 전체 목록은 [도감](docs/FISH.md)에 있습니다.
-- 산호초는 연도별 활동입니다. 많이 활동한 해일수록 높고 울창합니다.
-- 라이트 모드에서는 낮, 다크 모드에서는 밤 바다가 보입니다.
-- 가끔 황금 물고기와 야광 물고기가 나타납니다.
+It is a single animated SVG, redrawn every few hours by a GitHub Action. No server, no JavaScript, no sign-up.
 
-## 내 README에 붙이기
+## How it works
 
-1. 프로필 레포(`아이디/아이디`)에 `.github/workflows/aquarium.yml`을 만듭니다.
+**Guests: one fish for every active day in the last 14 days.** The more you contributed that day, the bigger the fish, from a neon tetra to a whale shark. The newest one arrives on a fishing line. Now and then a golden or glowing one turns up.
+
+**Residents: your top three languages.** Each language has its own species.
+
+| Language | Common (60%) | Uncommon (30%) | Rare (10%) |
+|---|---|---|---|
+| Java | Java rabbitfish | Banggai cardinalfish | Coffee seahorse |
+| Python | Blue ribbon eel | Garden eel | Banded sea snake |
+| JavaScript | Yellow tang | Yellow boxfish | Lemon shark |
+| TypeScript | Blue damselfish | Blue triggerfish | Blue dragon |
+| C | Nautilus | Horseshoe crab | Ammonite |
+| C++ | Lionfish | Stonefish | Peacock mantis shrimp |
+| Go | Neon goby | Shrimp goby | Mudskipper |
+| Rust | Red crab | Spider crab | Blue lobster |
+
+C#, Kotlin, Swift, Dart, Ruby, PHP, Shell and HTML/CSS have one species each. Any other language becomes a trevally in its GitHub color.
+
+Which species you get, along with its coloring and size, is decided by your GitHub account ID. It differs from person to person but never changes on refresh, so there are no rerolls.
+
+**Achievements**
+
+| Your GitHub | In the tank |
+|---|---|
+| Stars received | Starfish, up to 5 |
+| Followers | A school of sardines |
+| Merged pull requests | A treasure chest, then an octopus guarding it, then gold |
+| Reviews on other people's pull requests | Cleaner wrasses following the biggest fish |
+| Closed issues | Pistol shrimp |
+| Forks | Sea anemones |
+| 10+ pull requests merged into other people's repositories | A passing dolphin |
+| 100-day streak, 10-year-old account, or a 50-contribution day | A legendary visitor |
+
+**Scenery.** Each coral hill is one year of contributions. Light mode shows the sea by day and dark mode by night. If you take a few days off, jellyfish drift in.
+
+## Add it to your README
+
+1. In your profile repository (`YOUR_NAME/YOUR_NAME`), create `.github/workflows/aquarium.yml`:
 
 ```yaml
 name: aquarium
@@ -42,25 +73,40 @@ jobs:
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
 ```
 
-2. Actions 탭에서 `aquarium`을 한 번 실행합니다.
-3. README에 아래를 붙이고 `아이디`를 바꿉니다.
+2. Open the **Actions** tab and run `aquarium` once.
+3. Add this to your README, replacing `YOUR_NAME`:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/아이디/아이디/output/aquarium-dark.svg">
-  <img alt="커밋 수족관" src="https://raw.githubusercontent.com/아이디/아이디/output/aquarium-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/output/aquarium-dark.svg">
+  <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/output/aquarium-light.svg" width="100%">
 </picture>
 ```
 
-`output` 브랜치는 실행할 때마다 통째로 덮어씁니다. 같은 이름의 브랜치를 이미 쓰고 있다면 이름을 바꾸세요.
-비공개 활동은 GitHub 프로필에서 비공개 기여 표시를 켠 경우에만 개수가 반영됩니다.
+### Good to know
 
-## 개발
+- The workflow overwrites the `output` branch on every run. If you already use a branch with that name, change it in both places.
+- Private contributions count only if you show them on your GitHub profile. Languages and achievements use public data only.
+- GitHub pauses scheduled workflows after 60 days without repository activity. You can turn them back on in the Actions tab.
 
-Node 24 이상이 필요하고 실행 의존성은 없습니다. 기획은 [docs/PLAN.md](docs/PLAN.md)에 있습니다.
+### Inputs
+
+| Input | Default | Description |
+|---|---|---|
+| `user` | Repository owner | GitHub username to draw |
+| `token` | `github.token` | Token used to read public data |
+| `output` | `dist` | Folder for the two SVG files |
+
+## Development
+
+Requires Node 24 or later. There are no runtime dependencies.
 
 ```sh
-GITHUB_TOKEN=$(gh auth token) npm run generate -- 아이디   # dist/ 에 SVG 생성
-GITHUB_TOKEN=$(gh auth token) npm start                   # 시안 비교 http://localhost:4310
+GITHUB_TOKEN=$(gh auth token) npm run generate -- USERNAME   # writes SVGs to dist/
+GITHUB_TOKEN=$(gh auth token) npm start                      # preview at http://localhost:4310
 npm test
 ```
+
+The creatures are 3D models rendered ahead of time into sprite sheets. To redraw one, run `npm run render-fish -- KEY` (needs macOS Chrome and `cwebp`).
+
+Design notes are in Korean: [plan](docs/PLAN.md), [species guide](docs/FISH.md).

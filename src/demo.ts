@@ -26,6 +26,7 @@ export function demoProfile(kind: string, now = new Date()): Profile | null {
     followers: kind === 'busy' ? 2400 : kind === 'steady' ? 60 : 3,
     mergedPrs: kind === 'busy' ? 900 : 12,
     ...(kind === 'busy' ? { outsidePrs: 40, reviewed: 130, closedIssues: 120, stars: 1300, forks: 140, createdAt: '2014-03-01T00:00:00Z' } : { outsidePrs: 0, reviewed: 3, closedIssues: 2, stars: 0, forks: 0, createdAt: '2021-05-01T00:00:00Z' }),
+    id: ['busy', 'steady', 'idle'].indexOf(kind) + 1,
     login: `demo-${kind}`,
     days,
     total: days.reduce((a, d) => a + d.count, 0),

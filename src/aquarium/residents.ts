@@ -2,6 +2,7 @@
 import { Art, blob, curve, eye, f1, fin, torso, type P } from './draw.ts';
 import { rng } from '../stats.ts';
 import type { Species } from './fish.ts';
+import { ammonite, banggai, boxfish, lemonShark, mudskipper, seaSnake, shrimpGoby, stonefish, trigger } from './relatives.ts';
 
 type A2 = [number, number];
 const mouth = (d: string, w = 1.6) => `<path d="${d}" stroke="#1a1014" stroke-opacity=".55" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
@@ -182,33 +183,46 @@ const greatWhite = (a: Art) => {
 /** 물고기 몸이 아니어서 tools/critters.mjs 의 3D 모델로 굽는 생물 */
 const none = () => '';
 
-export type Home = 'mid' | 'low' | 'floor' | 'open';
-/** home: 헤엄치는 곳. mid 중층, low 산호 가까이, floor 바닥을 걸음, open 먼바다 */
+export type Home = 'mid' | 'low' | 'open' | 'floor' | 'sand';
+/** home: 사는 곳. mid 중층, low 산호 가까이, open 먼바다, floor 바닥을 걸음, sand 한자리에 머묾 */
 export type Resident = Species & { home: Home; beat: number };
 const R = (key: string, name: string, ko: string, size: number, home: Home, beat: number, draw: (a: Art) => string): Resident => ({ key, name, ko, size, home, beat, draw });
 const TREVALLY = R('trevally', 'Trevally', '줄무늬전갱이', 82, 'mid', 1, trevally);
 
-/** 언어마다 사는 생물. 표에 없는 언어는 GitHub 언어 색으로 물들인 전갱이가 된다. */
-const LANGUAGES: Record<string, Resident> = {
-  Java: R('rabbit', 'Java rabbitfish', '자바독가시치', 76, 'mid', 1.05, rabbit),
-  JavaScript: R('yellowtang', 'Yellow tang', '옐로탱', 68, 'mid', 1, yellowTang),
-  TypeScript: R('chromis', 'Blue damselfish', '파랑돔', 58, 'mid', 0.85, chromis),
-  Python: R('eel', 'Blue ribbon eel', '리본곰치', 136, 'low', 1.5, ribbonEel),
-  C: R('nautilus', 'Nautilus', '앵무조개', 74, 'mid', 2.6, nautilus),
-  'C++': R('lionfish', 'Lionfish', '쏠배감펭', 92, 'low', 1.7, lionfish),
-  'C#': R('sharpnose', 'Sharpnose puffer', '뾰족코복어', 62, 'mid', 1.1, sharpnose),
-  Go: R('goby', 'Neon goby', '네온고비', 56, 'low', 0.9, goby),
-  Rust: R('crab', 'Red crab', '붉은 게', 66, 'floor', 1.1, none),
-  Kotlin: R('mandarin', 'Mandarinfish', '만다린피시', 64, 'low', 1.2, mandarin),
-  Swift: R('sailfish', 'Sailfish', '돛새치', 146, 'open', 0.9, sailfish),
-  Dart: R('firefish', 'Fire dartfish', '불꽃고비', 58, 'low', 0.8, firefish),
-  Ruby: R('cardinal', 'Ruby cardinalfish', '루비카디널피시', 60, 'mid', 1, cardinal),
-  PHP: R('elephantfish', 'Elephantfish', '코끼리은상어', 120, 'mid', 1.6, elephantfish),
-  Shell: R('hermit', 'Hermit crab', '소라게', 60, 'floor', 1.6, none),
-  'HTML/CSS': R('butterfly', 'Butterflyfish', '나비고기', 68, 'mid', 1, butterfly),
+/** 후보가 뽑힐 비율: 흔함, 드묾, 희귀 */
+const WEIGHTS = [6, 3, 1];
+/** 언어마다 사는 생물의 후보. 표에 없는 언어는 GitHub 언어 색으로 물들인 전갱이가 된다. */
+export const LANGUAGES: Record<string, Resident[]> = {
+  Java: [R('rabbit', 'Java rabbitfish', '자바독가시치', 76, 'mid', 1.05, rabbit), R('banggai', 'Banggai cardinalfish', '방가이카디널', 66, 'mid', 1.1, banggai), R('seahorse', 'Coffee seahorse', '커피색 해마', 84, 'mid', 1.4, none)],
+  Python: [R('eel', 'Blue ribbon eel', '리본곰치', 136, 'low', 1.5, ribbonEel), R('gardeneel', 'Garden eel', '정원장어', 118, 'sand', 3.4, none), R('seasnake', 'Banded sea snake', '줄무늬바다뱀', 150, 'low', 1.5, seaSnake)],
+  JavaScript: [R('yellowtang', 'Yellow tang', '옐로탱', 68, 'mid', 1, yellowTang), R('boxfish', 'Yellow boxfish', '노랑거북복', 64, 'mid', 0.8, boxfish), R('lemonshark', 'Lemon shark', '레몬상어', 150, 'open', 1.7, lemonShark)],
+  TypeScript: [R('chromis', 'Blue damselfish', '파랑돔', 58, 'mid', 0.85, chromis), R('trigger', 'Blue triggerfish', '파랑쥐치', 76, 'mid', 1.1, trigger), R('glaucus', 'Blue dragon', '푸른갯민숭달팽이', 88, 'mid', 3, none)],
+  C: [R('nautilus', 'Nautilus', '앵무조개', 74, 'mid', 2.6, nautilus), R('horseshoe', 'Horseshoe crab', '투구게', 84, 'floor', 1.6, none), R('ammonite', 'Ammonite', '암모나이트', 82, 'mid', 2.6, ammonite)],
+  'C++': [R('lionfish', 'Lionfish', '쏠배감펭', 92, 'low', 1.7, lionfish), R('stonefish', 'Stonefish', '쑥치', 74, 'sand', 4, stonefish), R('mantis', 'Peacock mantis shrimp', '공작갯가재', 88, 'floor', 1.3, none)],
+  Go: [R('goby', 'Neon goby', '네온고비', 56, 'low', 0.9, goby), R('shrimpgoby', 'Shrimp goby', '새우고비', 64, 'low', 0.95, shrimpGoby), R('mudskipper', 'Mudskipper', '말뚝망둥어', 70, 'floor', 1, mudskipper)],
+  Rust: [R('crab', 'Red crab', '붉은 게', 66, 'floor', 1.1, none), R('spidercrab', 'Spider crab', '거미게', 90, 'floor', 1.8, none), R('lobster', 'Blue lobster', '푸른 바닷가재', 96, 'floor', 1.5, none)],
+  'C#': [R('sharpnose', 'Sharpnose puffer', '뾰족코복어', 62, 'mid', 1.1, sharpnose)],
+  Kotlin: [R('mandarin', 'Mandarinfish', '만다린피시', 64, 'low', 1.2, mandarin)],
+  Swift: [R('sailfish', 'Sailfish', '돛새치', 146, 'open', 0.9, sailfish)],
+  Dart: [R('firefish', 'Fire dartfish', '불꽃고비', 58, 'low', 0.8, firefish)],
+  Ruby: [R('cardinal', 'Ruby cardinalfish', '루비카디널피시', 60, 'mid', 1, cardinal)],
+  PHP: [R('elephantfish', 'Elephantfish', '코끼리은상어', 120, 'mid', 1.6, elephantfish)],
+  Shell: [R('hermit', 'Hermit crab', '소라게', 60, 'floor', 1.6, none)],
+  'HTML/CSS': [R('butterfly', 'Butterflyfish', '나비고기', 68, 'mid', 1, butterfly)],
 };
-export const residentOf = (language: string) => LANGUAGES[language] ?? TREVALLY;
+/**
+ * 계정 번호로 후보 하나를 고른다. 후보마다 따로 점수를 매겨 비교하므로,
+ * 나중에 후보가 늘어도 새 후보가 뽑힌 사람만 바뀌고 나머지는 그대로다.
+ */
+export function pickResident(language: string, seed: number | string): { species: Resident; rare: boolean } {
+  const pool = LANGUAGES[language] ?? [TREVALLY];
+  const score = (sp: Resident, i: number) => -Math.log(rng(`pick:${seed}:${language}:${sp.key}`)() || 1e-9) / WEIGHTS[i];
+  const best = pool.map(score).reduce((m, v, i, all) => (v < all[m] ? i : m), 0);
+  return { species: pool[best], rare: best === 2 };
+}
 export const isTinted = (sp: Resident) => sp === TREVALLY;
+/** 옆으로 걷는 생물은 방향을 바꿀 때 뒤집지 않는다. */
+export const walksSideways = (sp: Resident) => sp.key === 'crab' || sp.key === 'spidercrab';
 
 export const FRIENDS = {
   sardine: R('sardine', 'Sardine', '정어리', 19, 'mid', 0.6, sardine),
@@ -223,4 +237,4 @@ export const LEGENDS = {
   coelacanth: R('coelacanth', 'Coelacanth', '실러캔스', 160, 'open', 2.8, coelacanth),
   greatwhite: R('greatwhite', 'Great white shark', '백상아리', 200, 'open', 2.4, greatWhite),
 };
-export const RESIDENTS: Resident[] = [...Object.values(LANGUAGES), TREVALLY, ...Object.values(FRIENDS), ...Object.values(LEGENDS)];
+export const RESIDENTS: Resident[] = [...Object.values(LANGUAGES).flat(), TREVALLY, ...Object.values(FRIENDS), ...Object.values(LEGENDS)];

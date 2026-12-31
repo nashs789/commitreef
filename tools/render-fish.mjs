@@ -47,11 +47,20 @@ const CFG = {
   sardine: { ...base, box: [-122, -42, 110, 40], thick: 0.7, scale: 0, w: 44, swim: 8, turn: 6, gloss: 1, fill: 0.6 },
   wrasse: { ...base, box: [-124, -40, 112, 38], thick: 0.74, amp: 12, scale: 0, w: 60, swim: 10, turn: 8, gloss: 0.8, fill: 0.4 },
   dolphin: { ...base, box: [-134, -62, 118, 60], thick: 0.9, amp: 13, scale: 0, w: 176, swim: 16, turn: 0, gloss: 0.8, vert: 1, fill: 0.7 },
+  banggai: { ...base, box: [-152, -98, 106, 92], thick: 0.42, scale: 5.5, w: 126, fill: 0.5 },
+  seasnake: { ...base, box: [-172, -48, 122, 46], thick: 0.95, amp: 24, scale: 4.5, w: 240, gloss: 0.6, fill: 0.5 },
+  boxfish: { ...base, box: [-132, -72, 112, 70], thick: 0.82, amp: 6, scale: 0, w: 126, gloss: 0.6, fill: 0.4 },
+  lemonshark: { ...base, box: [-136, -58, 114, 56], thick: 0.92, amp: 14, scale: 0, w: 220, swim: 16, turn: 11, gloss: 0.4, fill: 0.85 },
+  trigger: { ...base, box: [-140, -84, 116, 84], thick: 0.42, amp: 9, scale: 7, w: 146, fill: 0.3 },
+  stonefish: { ...base, box: [-126, -64, 102, 58], thick: 0.95, amp: 3, scale: 0, w: 132, turn: 0, gloss: 0.15, fill: 0.4 },
+  shrimpgoby: { ...base, box: [-132, -66, 110, 50], thick: 0.84, amp: 14, scale: 4.5, w: 124, fill: 0.5 },
+  mudskipper: { ...base, box: [-128, -88, 108, 48], thick: 0.86, amp: 9, scale: 0, w: 130, turn: 0, gloss: 0.7, fill: 0.4 },
+  ammonite: { ...base, box: [-98, -82, 134, 84], thick: 0.5, amp: 1.5, scale: 0, w: 138, gloss: 0.8, fill: 0.5 },
   oarfish: { ...base, box: [-172, -58, 130, 54], thick: 0.5, amp: 20, scale: 0, w: 320, swim: 16, turn: 10, gloss: 1, fill: 0.6 },
   coelacanth: { ...base, box: [-136, -76, 112, 76], thick: 0.74, amp: 9, scale: 8, w: 190, swim: 16, turn: 10, gloss: 0.4, fill: 0.4 },
   greatwhite: { ...base, box: [-130, -68, 116, 68], thick: 0.92, amp: 14, scale: 0, w: 250, swim: 18, turn: 12, gloss: 0.45, fill: 0.9 },
 };
-for (const [k, c] of Object.entries(CRITTERS)) CFG[k] = { ...c, turn: 0 };
+for (const [k, c] of Object.entries(CRITTERS)) CFG[k] = { turn: 0, ...c };
 
 function page(key) {
   const c = CFG[key], sp = [...TIERS.flatMap((t) => t.species), ...RESIDENTS].find((s) => s.key === key), art = new Art(key);
