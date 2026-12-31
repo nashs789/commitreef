@@ -98,11 +98,15 @@ jobs:
 3. Add this to your README, replacing `YOUR_NAME`:
 
 ```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-dark.svg">
-  <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-light.svg" width="100%">
-</picture>
+<a href="https://github.com/nashs789/commitreef">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-dark.svg">
+    <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-light.svg" width="100%">
+  </picture>
+</a>
 ```
+
+Clicking the image opens this project, so visitors can make their own. Remove the `<a>` tag if you don't want the link.
 
 ### Show your stats above the tank
 

@@ -98,11 +98,15 @@ jobs:
 3. 아래 내용을 README에 붙여 넣고 `YOUR_NAME`을 내 아이디로 바꿉니다.
 
 ```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-dark.svg">
-  <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-light.svg" width="100%">
-</picture>
+<a href="https://github.com/nashs789/commitreef">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-dark.svg">
+    <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-light.svg" width="100%">
+  </picture>
+</a>
 ```
+
+그림을 누르면 이 프로젝트로 이동해서, 본 사람도 자기 수족관을 만들 수 있습니다. 링크를 원하지 않으면 `<a>` 태그를 빼면 됩니다.
 
 ### 수족관 위에 활동 정보 보여주기
 
