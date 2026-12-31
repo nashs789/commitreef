@@ -88,15 +88,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: nashs789/commitreef@v1
-      - name: Publish to output branch
-        working-directory: dist
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init -q -b output
-          git add aquarium-light.svg aquarium-dark.svg
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Update aquarium'
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
+        with:
+          branch: aquarium
 ```
 
 2. Open the **Actions** tab and run `aquarium` once.
@@ -104,14 +97,14 @@ jobs:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/output/aquarium-dark.svg">
-  <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/output/aquarium-light.svg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-dark.svg">
+  <img alt="My commit aquarium" src="https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/aquarium-light.svg" width="100%">
 </picture>
 ```
 
 ### Good to know
 
-- The workflow overwrites the `output` branch on every run. If you already use a branch with that name, change it in both places.
+- The images live on their own `aquarium` branch, which is replaced on every run. The action stops instead of overwriting your default branch or a branch that holds other files.
 - Private contributions count only if you show them on your GitHub profile. Languages and achievements use public data only.
 - GitHub pauses scheduled workflows after 60 days without repository activity. You can turn them back on in the Actions tab.
 
@@ -120,8 +113,9 @@ jobs:
 | Input | Default | Description |
 |---|---|---|
 | `user` | Repository owner | GitHub username to draw |
-| `token` | `github.token` | Token used to read public data |
+| `token` | `github.token` | Token used to read public data and publish the branch |
 | `output` | `dist` | Folder for the two SVG files |
+| `branch` | Empty | Branch to publish the files to. Leave it empty to only write the files |
 
 ## Development
 
