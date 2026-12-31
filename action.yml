@@ -5,11 +5,14 @@ inputs:
     description: GitHub username
     default: ${{ github.repository_owner }}
   token:
-    description: Token used to read public contribution data
+    description: Token used to read public contribution data and to publish the branch
     default: ${{ github.token }}
   output:
     description: Directory for aquarium-light.svg and aquarium-dark.svg
     default: dist
+  branch:
+    description: Branch to publish the two files to. Leave empty to only write the files
+    default: ''
 runs:
   using: node24
   main: src/cli.ts

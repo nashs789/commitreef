@@ -12,8 +12,10 @@ import { pickResident, RESIDENTS } from '../src/aquarium/residents.ts';
 import { spriteDefs } from '../src/aquarium/sprites.ts';
 import { catchOf, tank } from '../src/scenes/aquarium.ts';
 import { generate } from '../src/cli.ts';
+import { publish } from '../src/publish.ts';
 import { Store } from '../src/store.ts';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -90,6 +92,32 @@ test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 
     assert.match(light, /^<svg/);
     assert.notEqual(light, dark);
     await assert.rejects(generate('a/../b', dir, load), /아이디/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test('업로드: 전용 브랜치는 커밋 하나로 덮어쓰고, 기본 브랜치와 남의 파일은 지킨다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'commitreef-'));
+  const remote = join(dir, 'remote.git'), work = join(dir, 'work');
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  try {
+    git(dir, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(dir, 'init', '-q', '-b', 'main', work);
+    writeFileSync(join(work, 'snake.svg'), 'snake');
+    git(work, 'add', '.');
+    git(work, 'commit', '-qm', 'x');
+    git(work, 'push', '-q', remote, 'main', 'main:snake');
+    const files = ['light', 'dark'].map((t) => join(dir, `aquarium-${t}.svg`));
+    for (const v of ['1', '2']) {
+      for (const f of files) writeFileSync(f, v);
+      publish(files, 'aquarium', remote);
+    }
+    assert.equal(git(remote, 'rev-list', '--count', 'aquarium'), '1');
+    assert.equal(git(remote, 'show', 'aquarium:aquarium-dark.svg'), '2');
+    assert.throws(() => publish(files, 'main', remote), /default branch/);
+    assert.throws(() => publish(files, 'snake', remote), /other files \(snake\.svg\)/);
+    assert.equal(git(remote, 'show', 'snake:snake.svg'), 'snake');
   } finally {
     rmSync(dir, { recursive: true });
   }
