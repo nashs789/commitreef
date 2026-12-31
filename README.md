@@ -110,3 +110,7 @@ npm test
 The creatures are 3D models rendered ahead of time into sprite sheets. To redraw one, run `npm run render-fish -- KEY` (needs macOS Chrome and `cwebp`).
 
 Design notes are in Korean: [plan](docs/PLAN.md), [species guide](docs/FISH.md).
+
+## License
+
+[MIT](LICENSE). Use it, change it, and share it freely.
