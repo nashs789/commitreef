@@ -18,3 +18,9 @@ jobs:
       - uses: ./
         with:
           branch: output
+      # 안내판을 켠 예시
+      - uses: ./
+        with:
+          panels: languages, history, streak, numbers
+          output: dist-panels
+          branch: panels
