@@ -4,6 +4,9 @@ inputs:
   user:
     description: GitHub username
     default: ${{ github.repository_owner }}
+  panels:
+    description: Information to show above the tank, in order. Any of languages, history, streak, numbers. Leave empty for the tank only
+    default: ''
   token:
     description: Token used to read public contribution data and to publish the branch
     default: ${{ github.token }}

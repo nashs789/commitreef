@@ -3,10 +3,11 @@ import type { Day, Profile } from '../github.ts';
 import { computeStats, rng } from '../stats.ts';
 import { Art, f1 } from '../aquarium/draw.ts';
 import { TIERS } from '../aquarium/fish.ts';
-import { SPRITE_CSS, sprite, spriteDefs } from '../aquarium/sprites.ts';
+import { SPRITE_CSS, fitSprite, sprite, spriteDefs } from '../aquarium/sprites.ts';
 import { farReef, kelp, reef } from '../aquarium/reef.ts';
 import { castOf, type Morph } from '../aquarium/cast.ts';
 import { FRIENDS, isTinted, walksSideways, type Resident } from '../aquarium/residents.ts';
+import { signBoard, type Panel } from '../aquarium/panel.ts';
 import { hourIn } from './room.ts';
 import { years } from './kit.ts';
 
@@ -57,7 +58,8 @@ export function aquarium(p: Profile, now: Date, tz: string) {
   return tank(p, hour < 6 || hour >= 19 ? 'night' : hour < 8 || hour >= 17 ? 'dusk' : 'day');
 }
 
-export function tank(p: Profile, time: keyof typeof LIGHT) {
+/** panels 를 고르면 수족관 위에 안내판이 붙고, languages 가 있으면 물고기가 사는 언어도 6개로 늘어난다. */
+export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = []) {
   const s = computeStats(p), r = rng(`tank:${p.login}`), a = new Art('g'), c = LIGHT[time];
   const dim = c.dark + Math.min(0.24, Math.max(0, s.idleDays - 2) * 0.04); // 쉬는 동안 바다가 고요하고 어두워진다
 
@@ -82,7 +84,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
     return sprite(sp.key, sp.beat, phase, t);
   };
   // 청소놀래기는 가장 큰 물고기 곁을 따라다닌다.
-  const cast = castOf(p), past = all.slice(0, -1).reverse(), host = past.reduce((m, f, i) => (f.tier > (past[m]?.tier ?? -1) ? i : m), -1);
+  const cast = castOf(p, panels.includes('languages') ? 6 : 3), past = all.slice(0, -1).reverse(), host = past.reduce((m, f, i) => (f.tier > (past[m]?.tier ?? -1) ? i : m), -1);
   const cleaners = (size: number) => (t: string) => Array.from({ length: cast.wrasses }, (_, i) => `<g transform="translate(${f1([0.12, -0.2, 0.3][i] * size)} ${f1([0.24, -0.2, -0.17][i] * Math.min(size, 170))})"><g class="bb" style="animation-duration:${f1(2.6 + i * 0.7)}s"><g transform="scale(${FRIENDS.wrasse.size / 200})">${art(FRIENDS.wrasse, i * 0.2, t)}</g></g></g>`).join('');
 
   // 손님: 활동한 날마다 한 마리
@@ -100,24 +102,26 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
 
   // 주민: 언어마다 한 종. 같은 종은 느슨하게 무리 짓는다.
   let floor = '', walkers = 0;
+  const portraits: { language: string; name: string; svg: string }[] = [];
   cast.languages.forEach((l, i) => {
     const sp = l.species, look = l.look, q = rng(`home:${p.id}:${l.language}`), dur = (40 + i * 7 + q() * 8) / look.pace, start = dur * ((0.16 + i * 0.31 + q() * 0.1) % 1), tinted = isTinted(sp);
     const tone = tinted ? `lang${i}` : look.morph === 'normal' ? '' : `m-${look.morph}`;
     const draw = (phase: number, t?: string) => (tone ? `<g filter="url(#${tone})">${art(sp, phase, t)}</g>` : art(sp, phase, t));
+    if (panels.length) portraits.push({ language: l.language, name: sp.name, svg: `<g transform="${fitSprite(sp.key, 60, 48)}">${draw(i * 0.4)}</g>` });
     for (let n = 0; n < l.count; n++) {
       if (sp.home === 'sand') {
-        const x = [205, 440, 600][i] + [0, 1, -1][n] * (sp.key === 'gardeneel' ? 26 : 78) + q() * 8, k = (sp.size / 200) * look.size * [1.1, 0.88, 0.96][n];
+        const x = [205, 440, 600, 322, 690, 118][i] + [0, 1, -1][n] * (sp.key === 'gardeneel' ? 26 : 78) + q() * 8, k = (sp.size / 200) * look.size * [1.1, 0.88, 0.96][n];
         floor += `<g transform="translate(${f1(x)} ${f1(sp.key === 'gardeneel' ? 343 + n * 2 : 330 + n * 6)}) scale(${k.toFixed(3)})">${draw(q() * 3)}</g>`;
         continue;
       }
       if (sp.home === 'floor') {
         const delay = `animation-delay:-${f1(q() * 20)}s`, k = (sp.size / 200) * 1.15 * look.size;
-        const x = [250, 470, 590, 110, 360, 535][walkers++] + q() * 20;
+        const x = [250, 470, 590, 110, 360, 535, 420, 180, 300][walkers++] + q() * 20;
         floor += `<g class="wk" style="--a:${f1(x)}px;--b:${f1(x + 34 + q() * 20)}px;${delay}"><g transform="translate(0 ${f1(339 + n * 3)}) scale(${k.toFixed(3)})">${floorShadow}<g${walksSideways(sp) ? '' : ` class="wf" style="${delay}"`}>${draw(q() * 2)}</g></g></g>`;
         continue;
       }
       const big = sp.home === 'open', z = big ? 0.3 - n * 0.1 : 0.62 + ((n * 0.17 + i * 0.1) % 0.3), scale = (sp.size / 200) * look.size * (0.92 + z * 0.22) * (1 - n * 0.09), half = scale * 100;
-      const y = (sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [122, 208, 168][i] + [0, 25, -23][n]) + look.depth * 8;
+      const y = (sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [122, 208, 168, 146, 232, 190][i] + [0, 25, -23][n]) + look.depth * 8;
       cruise({ z, y, lo: half * 0.6 + n * 26 + q() * 14, hi: W - half * 0.6 - n * 22 - q() * 14, dur, delay: start + n * 2.7, scale, seed: `rb:${p.login}:${i}:${n}` }, draw, host < 0 && i === 0 && n === 0 ? cleaners(scale * 200) : undefined);
     }
   });
@@ -188,7 +192,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
 
   // 희귀종이 살면 이름을 보여준다. 아이디가 길어 자리가 없으면 언어부터 뺀다.
   const rare = cast.languages.find((l) => l.rare)?.species.name;
-  const facts = [all.length ? `${all.length} fish in ${GUEST_DAYS} days` : `last ${GUEST_DAYS} days`, cast.languages.map((l) => l.language).join(', '), rare ? `★ ${rare}` : ''].filter(Boolean);
+  const facts = [all.length ? `${all.length} fish in ${GUEST_DAYS} days` : `last ${GUEST_DAYS} days`, cast.languages.slice(0, 3).map((l) => l.language).join(', '), rare ? `★ ${rare}` : ''].filter(Boolean);
   while (facts.length > 1 && p.login.length * 9 + facts.join(' · ').length * 6.3 > 520) facts.splice(1, 1);
   const left = esc(facts.join(' · '));
   const date = newest ? new Date(newest.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -204,6 +208,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const extra = (variants.has('gold') ? tint('gold', [0.3, 0.14, 0], [0.93, 0.62, 0.12], [1, 0.96, 0.72]) + halo('hgold', '#ffd97a', 0.4) : '') + (variants.has('glow') ? tint('glow', [0, 0.2, 0.34], [0.1, 0.78, 0.76], [0.86, 1, 0.95]) + halo('hglow', '#6fffe4', 0.5) : '') + [...new Set(cast.languages.filter((l) => !isTinted(l.species)).map((l) => l.look.morph))].map((m) => (m === 'normal' ? '' : morphFilter(m))).join('') + cast.languages.map((l, i) => { if (!isTinted(l.species)) return ''; const v = [1, 3, 5].map((k) => parseInt(l.color.slice(k, k + 2), 16) / 255); return tint(`lang${i}`, v.map((x) => +(x * 0.12).toFixed(3)), v.map((x) => +(x * 0.8).toFixed(3)), v.map((x) => +(0.55 + x * 0.45).toFixed(3))); }).join('');
   const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(24, 372, 186)}${kelp(782, 372, 160, true)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
   const ray = `<linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${c.ray}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  const sign = panels.length ? signBoard(p, panels, portraits, a, time === 'night') : null, top = sign ? sign.height + 10 : 0;
   const title = `${esc(p.login)} aquarium: ${left}. ${right}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#tank)">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-top} ${W} ${H + top}" width="${W}" height="${H + top}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${sign?.defs ?? ''}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs>${sign ? `<g transform="translate(0 ${-top})">${sign.svg}</g>` : ''}<g clip-path="url(#tank)">${body}</g></svg>`;
 }

@@ -31,6 +31,12 @@ export function spriteDefs(key: string) {
   };
 }
 
+/** 그림의 가운데를 원점에 두고 w × h 안에 맞춘다. */
+export function fitSprite(key: string, w: number, h: number) {
+  const [x0, y0, x1, y1] = load(key).meta.box, k = Math.min(w / (x1 - x0), h / (y1 - y0));
+  return `scale(${k.toFixed(3)}) translate(${-(x0 + x1) / 2} ${-(y0 + y1) / 2})`;
+}
+
 /** time 은 왕복 주기의 CSS. 없으면 돌지 않고 오른쪽으로만 헤엄친다. */
 export function sprite(key: string, beat: number, phase: number, time?: string) {
   const [x0, y0, x1, y1] = load(key).meta.box, use = (cls: string, style: string) => `<g class="${cls}" style="${style}"><use href="#i-${key}"/></g>`;

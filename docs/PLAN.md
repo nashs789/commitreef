@@ -113,7 +113,7 @@ gitanimals에서 "활동이 살아 있는 결과가 된다"는 원리에 영감�
 src/github.ts   GraphQL 조회와 정규화
 src/stats.ts    스트릭, 평균 등 계산과 시드 난수
 src/pixel.ts    픽셀 캔버스, 픽셀 폰트, SVG 출력
-src/aquarium/   수족관 그림: draw(도구), fish(어종), reef(산호초·해초·해파리)
+src/aquarium/   수족관 그림: draw(도구), fish(어종), reef(산호초·해초·해파리), panel(안내판)
 tools/render-fish.mjs  물고기 3D 굽기 (개발용)
 assets/fish/    구운 프레임
 src/scenes/     장면별 렌더러 (Profile → SVG 문자열)
@@ -133,6 +133,13 @@ src/gallery.ts  시안 비교 페이지
 1. 이름 확정 (commitreef, 2026-12-31)
 2. 프로필 README에 적용 (완료, 2026-12-31)
 3. 사용자가 늘어 URL 한 줄이 필요해지면 서버 검토
+
+### 안내판 (`panels` 옵션)
+- 수족관과 같은 이미지 안에서 위로 늘어난다. 옵션이 없으면 출력이 예전과 한 글자도 다르지 않다.
+- 항목은 `languages`, `history`, `streak`, `numbers`. 적은 순서대로 놓고, `streak`과 `numbers`는 높은 안내판에서 한 칸에 쌓는다.
+- `languages`를 켜면 상위 6개 언어의 물고기가 산다(3·2·1·1·1·1마리). 안내판에 적힌 물고기는 반드시 수족관에도 있어야 한다.
+- 언어를 묶는 기준은 `languageShare` 하나를 수족관과 안내판이 함께 쓴다.
+- 용량(gzip): 무작위 계정 160개에서 중간값 459KB, 최대 728KB. 가장 무거운 생물만 모은 계정은 941KB(옵션이 없어도 823KB).
 
 ### 배포 방법
 - 사용자는 `commitreef@v1`을 쓴다. `main`에 올린 것은 `v1` 태그를 옮기기 전까지 사용자에게 가지 않는다.

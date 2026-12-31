@@ -3,18 +3,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchProfile, NotFoundError, type Profile } from './github.ts';
+import { parsePanels, type Panel } from './aquarium/panel.ts';
 import { publish } from './publish.ts';
 import { tank } from './scenes/aquarium.ts';
 
 const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
 
-export async function generate(login: string, dir: string, load: (login: string) => Promise<Profile>) {
+export async function generate(login: string, dir: string, load: (login: string) => Promise<Profile>, panels: Panel[] = []) {
   if (!LOGIN.test(login)) throw new Error(`잘못된 아이디입니다: ${login}`);
   const profile = await load(login);
   mkdirSync(dir, { recursive: true });
   return (['light', 'dark'] as const).map((theme) => {
     const file = join(dir, `aquarium-${theme}.svg`);
-    writeFileSync(file, tank(profile, theme === 'light' ? 'day' : 'night'));
+    writeFileSync(file, tank(profile, theme === 'light' ? 'day' : 'night', panels));
     return file;
   });
 }
@@ -25,7 +26,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const token = process.env.INPUT_TOKEN || process.env.GITHUB_TOKEN;
   try {
     if (!login || !token) throw new Error('사용법: GITHUB_TOKEN=$(gh auth token) npm run generate -- 아이디 [폴더]');
-    const files = await generate(login, process.env.INPUT_OUTPUT || process.argv[3] || 'dist', (l) => fetchProfile(l, token));
+    const panels = parsePanels(process.env.INPUT_PANELS);
+    const files = await generate(login, process.env.INPUT_OUTPUT || process.argv[3] || 'dist', (l) => fetchProfile(l, token), panels);
     for (const f of files) console.log(f);
     const branch = process.env.INPUT_BRANCH;
     if (branch) {

@@ -13,6 +13,7 @@ import { spriteDefs } from '../src/aquarium/sprites.ts';
 import { catchOf, tank } from '../src/scenes/aquarium.ts';
 import { generate } from '../src/cli.ts';
 import { publish } from '../src/publish.ts';
+import { PANELS, parsePanels } from '../src/aquarium/panel.ts';
 import { Store } from '../src/store.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -94,6 +95,24 @@ test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 
     await assert.rejects(generate('a/../b', dir, load), /아이디/);
   } finally {
     rmSync(dir, { recursive: true });
+  }
+});
+
+test('안내판: 옵션이 없으면 그대로이고, 어떤 조합과 계정에서도 깨지지 않는다', () => {
+  const clean = (s: string) => s.replace(/base64,[^"]+/g, ''), busy = demoProfile('busy', now)!;
+  assert.deepEqual(parsePanels(' Languages, history\nhistory '), ['languages', 'history']);
+  assert.deepEqual(parsePanels(''), []);
+  assert.throws(() => parsePanels('langs'), /Unknown panel "langs"/);
+  assert.equal(tank(busy, 'day', []), tank(busy, 'day'));
+  assert.equal(castOf({ ...busy, languages: ['Java', 'C', 'Go', 'PHP', 'Ruby', 'Zig', 'Lua'].map((name, i) => ({ name, size: 9 - i, color: '#336699' })) }, 6).languages.map((l) => l.count).join(), '3,2,1,1,1,1');
+  const empty = { ...withCounts(Array(365).fill(0)), total: 0, languages: [], history: [], followers: 0 };
+  const many = { ...busy, followers: 1_234_567, languages: ['Common Workflow Language', 'A<b>&"', 'HTML', 'CSS', 'C++', 'Python', 'Rust', 'Go', 'Shell'].map((name, i) => ({ name, size: 1 / 4 ** i, color: '#0000aa' })) };
+  for (const p of [empty, { ...empty, days: empty.days.slice(-1) }, many, busy]) {
+    for (let bits = 1; bits < 16; bits++) {
+      const panels = PANELS.filter((_, i) => bits & (1 << i)), out = clean(tank(p, bits % 2 ? 'day' : 'night', panels));
+      assert.doesNotMatch(out, /NaN|undefined|Infinity|A<b>|="-[\d.]+" height="10"/, `${p.login} ${panels}`);
+      assert.match(out, /viewBox="0 -(110|178|224) 800 /);
+    }
   }
 });
 
