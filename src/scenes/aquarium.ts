@@ -4,7 +4,7 @@ import { computeStats, rng } from '../stats.ts';
 import { Art, f1 } from '../aquarium/draw.ts';
 import { TIERS } from '../aquarium/fish.ts';
 import { SPRITE_CSS, sprite, spriteDefs } from '../aquarium/sprites.ts';
-import { farReef, jellyfish, kelp, reef } from '../aquarium/reef.ts';
+import { farReef, kelp, reef } from '../aquarium/reef.ts';
 import { castOf, type Morph } from '../aquarium/cast.ts';
 import { FRIENDS, isTinted, walksSideways, type Resident } from '../aquarium/residents.ts';
 import { hourIn } from './room.ts';
@@ -50,7 +50,7 @@ ${SPRITE_CSS}
 @keyframes wk{0%,8%,100%{transform:translateX(var(--a))}46%,58%{transform:translateX(var(--b))}}.wk{animation:wk 26s linear infinite}@keyframes wf{0%{transform:scaleX(1)}52%{transform:scaleX(-1)}}.wf{animation:wf 26s steps(1) infinite}
 @keyframes dl{0%{transform:translate(-120px,150px) rotate(-8deg)}12%{transform:translate(180px,104px) rotate(-4deg)}24%{transform:translate(480px,120px) rotate(9deg)}38%,100%{transform:translate(930px,190px) rotate(6deg)}}.dl{animation:dl 46s linear -4s infinite}
 @keyframes wv{to{transform:translateX(-200px)}}.wv{animation:wv 12s linear infinite}
-@keyframes jf{50%{transform:translateY(-30px)}}.jf{animation:jf 11s ease-in-out infinite}@keyframes jp{50%{transform:scale(.88,1.08)}}.jp{animation:jp 2.8s ease-in-out infinite}
+@keyframes jf{50%{transform:translateY(-30px)}}.jf{animation:jf 11s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){*{animation-play-state:paused!important}}`;
 
 export function aquarium(p: Profile, now: Date, tz: string) {
@@ -170,8 +170,8 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
 
   const jn = s.idleDays >= 3 ? Math.min(4, 1 + Math.floor(s.idleDays / 3)) : time === 'night' ? 1 : 0;
   let jelly = '';
-  for (let i = 0; i < jn; i++) jelly += `<g transform="translate(${[212, 588, 402, 90][i]} ${[128, 170, 104, 190][i]}) rotate(${[-8, 10, 4, -12][i]}) scale(${[0.95, 0.7, 0.52, 0.6][i]})"><g class="jf" style="animation-delay:-${i * 2.9}s"><circle r="70" cy="-8" fill="url(#hj)"/><use href="#jelly"/></g></g>`;
-  const jellyDef = jn ? `<g id="jelly">${jellyfish(a)}</g>` : '';
+  for (let i = 0; i < jn; i++) jelly += `<g transform="translate(${[212, 588, 402, 90][i]} ${[128, 170, 104, 190][i]}) rotate(${[-8, 10, 4, -12][i]}) scale(${[0.95, 0.7, 0.52, 0.6][i]})"><g class="jf" style="animation-delay:-${i * 2.9}s"><circle r="70" cy="-8" fill="url(#hj)"/>${sprite('jelly', 3.4, i * 0.9)}</g></g>`;
+  if (jn) sheets.set('jelly', spriteDefs('jelly'));
 
   let wave = `M0 ${SURFACE}`;
   for (let i = 0; i < 10; i++) wave += 'q25-4 50 0t50 0';
@@ -202,5 +202,5 @@ export function tank(p: Profile, time: keyof typeof LIGHT) {
   const body = `${back}${layer(0, 0.2)}${veil(0.34)}${farReef(`f2${p.login}`, W, 334, c.far[1], 44)}${rays}${layer(0.2, 0.55)}${veil(0.13)}${kelp(20, 372, 170, 'k1', [c.kelp[0], c.kelp[1]], 0)}${kelp(784, 372, 150, 'k2', [c.kelp[0], c.kelp[1]], 2)}${rf.svg}${chest}${floor}${dim ? `<rect width="${W}" height="${H}" fill="#04102a" opacity="${dim.toFixed(2)}"/>` : ''}${motes}<g clip-path="url(#sea)">${jelly}</g>${layer(0.55, 9)}${line}${entry}${bubbles}${surface}${label}<rect x=".75" y=".75" width="${W - 1.5}" height="${H - 1.5}" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>`;
   const ray = `<linearGradient id="ray" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="${c.ray}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
   const title = `${esc(p.login)} aquarium: ${left}. ${right}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${jellyDef}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#tank)">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${title}"><title>${title}</title><style>${css}${[...sheets.values()].map((x) => x.css).join('')}</style><defs>${a.defs}${ray}${halo('sun', '#fff', time === 'night' ? 0.08 : 0.3)}${halo('hj', '#cbbcff', 0.35)}${extra}${[...sheets.values()].map((x) => x.defs).join('')}<clipPath id="tank"><rect width="${W}" height="${H}" rx="14"/></clipPath><clipPath id="sea"><rect y="${SURFACE}" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#tank)">${body}</g></svg>`;
 }

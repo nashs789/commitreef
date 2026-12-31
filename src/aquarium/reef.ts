@@ -59,10 +59,3 @@ export function kelp(x: number, y: number, h: number, seed: string, c: [string, 
   return out;
 }
 
-export function jellyfish(a: Art) {
-  const r = rng('jelly'); let fine = '', arms = '';
-  for (let i = 0; i < 17; i++) { const x = -26 + i * 3.25, l = 44 + r() * 34; fine += `M${f1(x)} 3C${f1(x - 6)} ${f1(l * 0.35)} ${f1(x + 7)} ${f1(l * 0.65)} ${f1(x - 2 + r() * 5)} ${f1(l)}`; }
-  for (const x of [-9, -3, 3, 9]) arms += blob([[x - 2.6, 0], [x - 6, 16], [x - 1, 30], [x - 4, 46], [x, 58], [x + 1.5, 44], [x + 5, 30], [x + 0.5, 16], [x + 3, 0]]);
-  const bell = 'M-31 4C-34-22-18-36 0-36C18-36 34-22 31 4Q27 9 23 4.5Q18 10 13 5Q8 10.5 3 5.5Q0 9-3 5.5Q-8 10.5-13 5Q-18 10-23 4.5Q-27 9-31 4z';
-  return `<path d="${fine}" stroke="#d6e6ff" stroke-width=".8" stroke-opacity=".5" fill="none"/><path d="${arms}" fill="#e8d9ff" opacity=".42"/><g class="jp"><path d="${bell}" fill="${a.radial([0, -14], 40, [[0, '#f3ecff', 0.35], [0.6, '#bfb2f0', 0.42], [0.92, '#d9d0ff', 0.75], [1, '#ffffff', 0.85]])}"/><g fill="none" stroke="#f4d3f2" stroke-width="2.6" stroke-opacity=".75"><ellipse cx="-9" cy="-17" rx="5.5" ry="4"/><ellipse cx="9" cy="-17" rx="5.5" ry="4"/><ellipse cx="0" cy="-23" rx="5" ry="3"/></g><path d="M-22-14C-19-25-10-31-2-32" stroke="#fff" stroke-width="2.4" stroke-opacity=".7" fill="none" stroke-linecap="round"/></g>`;
-}
