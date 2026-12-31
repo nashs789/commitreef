@@ -1,5 +1,5 @@
 // 산호초의 지형과 배치. 산호는 tools/scenery.mjs 로 구운 3D 그림이고, 종류와 색마다 한 번만 넣어 <use> 로 심는다.
-import { Art, along, blob, curve, f1, type P } from './draw.ts';
+import { Art, along, curve, f1, type P } from './draw.ts';
 import { PALETTES, type CoralKind } from './corals.ts';
 import { sprite } from './sprites.ts';
 import { rng } from '../stats.ts';

@@ -72,7 +72,7 @@ Ruby 루비카디널피시, PHP 코끼리은상어(코끼리), Shell 소라게(�
 
 - 지금도 물고기가 18마리면 겹친다. 손님을 최근 30일에서 **최근 14일**로 줄여 주민 자리를 만들었다.
 - 사는 곳을 나눈다. 수면 아래: 정어리 / 중간: 손님과 언어 어종 / 바닥: 게, 불가사리, 문어, 새우.
-- 말미잘만 벡터이고 나머지는 모두 입체로 굽는다. 물고기 몸은 `render-fish.mjs`, 게·해마·문어·바닷가재 등은 `critters.mjs`의 3D 모델을 쓴다.
+- 모두 입체로 굽는다. 물고기 몸은 `render-fish.mjs`, 게·해마·문어·바닷가재 등은 `critters.mjs`의 3D 모델을 쓴다.
 - 파일은 등장한 어종만 담는다. 목표는 전송 800KB 이하. 장면 수와 압축을 조정해 기존 10종의 합계를 절반으로 줄였다.
 - 하단 글자에 주요 언어를 추가한다. 어종의 뜻은 README 도감에서 설명한다.
 
@@ -89,6 +89,7 @@ src/aquarium/residents.ts  언어별 후보, 뽑기, 흔한 어종 그림
 src/aquarium/relatives.ts  드문·희귀 어종 그림
 src/aquarium/cast.ts       프로필 → 어떤 주민이 몇 마리 사는지
 tools/critters.mjs         물고기 몸이 아닌 생물의 3D 모델
+tools/scenery.mjs          산호, 말미잘, 해초, 해파리, 보물상자의 3D 모델
 ```
 
 어종을 추가하려면 `residents.ts`에 그림을, `tools/render-fish.mjs`의 `CFG`에 크기를 넣고 `npm run render-fish -- 키`로 굽는다.
