@@ -104,6 +104,31 @@ jobs:
 </picture>
 ```
 
+### 수족관 위에 활동 정보 보여주기
+
+`panels`를 추가하면 수족관 위에 안내판이 걸립니다. 적지 않으면 수족관만 나옵니다.
+
+```yaml
+      - uses: nashs789/commitreef@v1
+        with:
+          branch: aquarium
+          panels: languages, history, streak, numbers
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nashs789/commitreef/panels/aquarium-dark.svg">
+  <img alt="안내판을 단 nashs789의 커밋 수족관" src="https://raw.githubusercontent.com/nashs789/commitreef/panels/aquarium-light.svg" width="100%">
+</picture>
+
+원하는 항목만 골라 적으면 됩니다. 적은 순서대로 나옵니다.
+
+| 항목 | 보여주는 것 |
+|---|---|
+| `languages` | 상위 6개 언어와 그 물고기, 전체 언어 비율 막대. 수족관에 사는 언어 물고기도 3종에서 6종으로 늘어납니다 |
+| `history` | 최근 1년의 주간 활동을 그린 조석표 |
+| `streak` | 현재 연속 활동일 |
+| `numbers` | 팔로워, 병합된 PR, 리뷰, 스타 수 |
+
 ### 알아두기
 
 - 이미지는 전용 `aquarium` 브랜치에 저장되며, 실행할 때마다 새것으로 바뀝니다. 기본 브랜치이거나 다른 파일이 있는 브랜치라면 덮어쓰지 않고 멈춥니다.
@@ -115,6 +140,7 @@ jobs:
 | 이름 | 기본값 | 설명 |
 |---|---|---|
 | `user` | 레포 소유자 | 수족관을 그릴 GitHub 아이디 |
+| `panels` | 비어 있음 | 수족관 위에 보여줄 정보: `languages`, `history`, `streak`, `numbers` |
 | `token` | `github.token` | 공개 데이터를 읽고 브랜치에 올릴 때 쓰는 토큰 |
 | `output` | `dist` | SVG 파일 두 개를 만들 폴더 |
 | `branch` | 비어 있음 | 파일을 올릴 브랜치. 비워 두면 파일만 만듭니다 |

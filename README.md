@@ -104,6 +104,31 @@ jobs:
 </picture>
 ```
 
+### Show your stats above the tank
+
+Add `panels` to hang an information sign above the tank. Without it you get the tank only.
+
+```yaml
+      - uses: nashs789/commitreef@v1
+        with:
+          branch: aquarium
+          panels: languages, history, streak, numbers
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nashs789/commitreef/panels/aquarium-dark.svg">
+  <img alt="nashs789's commit aquarium with an information sign" src="https://raw.githubusercontent.com/nashs789/commitreef/panels/aquarium-light.svg" width="100%">
+</picture>
+
+Pick any of these. They appear in the order you list them.
+
+| Panel | Shows |
+|---|---|
+| `languages` | Your top six languages with their fish, and a bar of all languages. Six species live in the tank instead of three |
+| `history` | Your weekly contributions over the last year as a tide chart |
+| `streak` | Your current streak |
+| `numbers` | Followers, merged pull requests, reviews and stars |
+
 ### Good to know
 
 - The images live on their own `aquarium` branch, which is replaced on every run. The action stops instead of overwriting your default branch or a branch that holds other files.
@@ -115,6 +140,7 @@ jobs:
 | Input | Default | Description |
 |---|---|---|
 | `user` | Repository owner | GitHub username to draw |
+| `panels` | Empty | Information to show above the tank: `languages`, `history`, `streak`, `numbers` |
 | `token` | `github.token` | Token used to read public data and publish the branch |
 | `output` | `dist` | Folder for the two SVG files |
 | `branch` | Empty | Branch to publish the files to. Leave it empty to only write the files |

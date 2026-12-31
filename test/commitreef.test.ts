@@ -123,7 +123,7 @@ test('영어와 한국어 README 의 설정 코드, 그림, 입력값이 같다'
     return { code: all(/```(?:yaml|html)\n([\s\S]*?)```/g), images: all(/(docs\/species\/[^"]+" width="\d+)"/g), inputs: all(/^\| `(\w+)` \|/gm) };
   };
   const en = parts('README.md');
-  assert.deepEqual([en.code.length, en.inputs.length], [2, 4]);
+  assert.deepEqual([en.code.length, en.inputs.length], [3, 5 + PANELS.length]);
   assert.ok(en.images.length > 50);
   assert.deepEqual(parts('README.ko.md'), en);
 });
