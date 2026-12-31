@@ -61,7 +61,7 @@ jobs:
   draw:
     runs-on: ubuntu-latest
     steps:
-      - uses: nashs789/commitreef@main
+      - uses: nashs789/commitreef@v1
       - name: Publish to output branch
         working-directory: dist
         env:
