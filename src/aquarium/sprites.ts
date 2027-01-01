@@ -15,11 +15,16 @@ function load(key: string) {
   return s;
 }
 
-/** 회전이 일어나는 구간(왕복 주기에 대한 비율). 여기서는 헤엄 장면 대신 회전 장면을 보여준다. */
-const T0 = 0.474, T1 = 0.5;
-export const SPRITE_CSS = `@keyframes fp{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}.fp{animation:fp 30s steps(1) infinite}
-@keyframes vs{0%{opacity:1}${T0 * 100}%{opacity:0}${T1 * 100}%{opacity:1}${(T0 + 0.5) * 100}%{opacity:0}}.vs{animation:vs 30s steps(1) infinite}
-@keyframes vt{0%{opacity:0}${T0 * 100}%{opacity:1}${T1 * 100}%{opacity:0}${(T0 + 0.5) * 100}%{opacity:1}}.vt{animation:vt 30s steps(1) infinite}`;
+/** 회전이 일어나는 구간(왕복 주기에 대한 비율). 여기서는 헤엄 장면 대신 회전 장면을 보여준다.
+ * 구간을 짧게 잡아 정면을 향한 회전 장면에 오래 머물지 않게 하고, 대신 몸을 기울이는
+ * bk 애니메이션으로 방향 전환을 부드럽게 잇는다. */
+const T0 = 0.486, T1 = 0.5;
+/* 애니메이션이 없는 환경(정적 렌더러, reduced-motion)에서도 첫 장면 그대로 보이도록
+ * 각 클래스의 기본값을 애니메이션 시작 상태와 맞춘다. */
+export const SPRITE_CSS = `@keyframes fp{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}.fp{transform:scaleX(1);animation:fp 30s steps(1) infinite}
+@keyframes vs{0%{opacity:1}${T0 * 100}%{opacity:0}${T1 * 100}%{opacity:1}${(T0 + 0.5) * 100}%{opacity:0}}.vs{opacity:1;animation:vs 30s steps(1) infinite}
+@keyframes vt{0%{opacity:0}${T0 * 100}%{opacity:1}${T1 * 100}%{opacity:0}${(T0 + 0.5) * 100}%{opacity:1}}.vt{opacity:0;animation:vt 30s steps(1) infinite}
+@keyframes bk{0%,${(T0 - 0.02) * 100}%{transform:rotate(0deg)}${((T0 + T1) / 2) * 100}%{transform:rotate(-6deg) translateY(-5px)}${(T1 + 0.02) * 100}%,${(T0 + 0.48) * 100}%{transform:rotate(0deg)}${((T0 + T1) / 2 + 0.5) * 100}%{transform:rotate(-6deg) translateY(-5px)}100%{transform:rotate(0deg)}}.bk{animation:bk 30s ease-in-out infinite}`;
 
 export function spriteDefs(key: string) {
   const { meta: m, data } = load(key), [x0, y0, x1, y1] = m.box, w = x1 - x0, n = m.swim + m.turn;
@@ -42,5 +47,5 @@ export function sprite(key: string, beat: number, phase: number, time?: string) 
   const [x0, y0, x1, y1] = load(key).meta.box, use = (cls: string, style: string) => `<g class="${cls}" style="${style}"><use href="#i-${key}"/></g>`;
   const view = (inner: string) => `<svg x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" overflow="hidden">${inner}</svg>`;
   const swim = use(`s-${key}`, `animation-duration:${beat.toFixed(2)}s;animation-delay:-${phase.toFixed(2)}s`);
-  return time ? `<g class="fp" style="${time}">${view(`<g class="vs" style="${time}">${swim}</g><g class="vt" style="${time}">${use(`t-${key}`, time)}</g>`)}</g>` : view(swim);
+  return time ? `<g class="fp" style="${time}"><g class="bk" style="${time}">${view(`<g class="vs" opacity="1" style="${time}">${swim}</g><g class="vt" opacity="0" style="${time}">${use(`t-${key}`, time)}</g>`)}</g></g>` : view(swim);
 }
