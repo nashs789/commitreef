@@ -10,14 +10,17 @@ inputs:
   credit:
     description: Show a small "Made with commitreef" at the bottom. Set to false to hide it
     default: 'true'
+  stats:
+    description: Also write stats.json with the numbers behind the aquarium, for use on your own site. Set to true to turn it on
+    default: 'false'
   token:
     description: Token used to read public contribution data and to publish the branch
     default: ${{ github.token }}
   output:
-    description: Directory for aquarium-light.svg and aquarium-dark.svg
+    description: Directory for aquarium-light.svg, aquarium-dark.svg and stats.json
     default: dist
   branch:
-    description: Branch to publish the two files to. Leave empty to only write the files
+    description: Branch to publish the files to. Leave empty to only write the files
     default: ''
 runs:
   using: node24

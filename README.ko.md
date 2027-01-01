@@ -133,6 +133,31 @@ jobs:
 | `streak` | 현재 연속 활동일 |
 | `numbers` | 팔로워, 병합된 PR, 리뷰, 스타 수 |
 
+### 내 사이트에서 숫자 쓰기
+
+`stats: true`를 추가하면 이미지 옆에 `stats.json`도 올라갑니다. 내 사이트에서 GitHub 토큰 없이 읽을 수 있습니다.
+
+```yaml
+      - uses: nashs789/commitreef@v1
+        with:
+          branch: aquarium
+          stats: true
+```
+
+```
+https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/stats.json
+```
+
+| 칸 | 뜻 |
+|---|---|
+| `login` | GitHub 아이디 |
+| `generatedAt` | 숫자를 읽은 시각 (UTC) |
+| `days` | 최근 1년의 하루별 활동 수, 오래된 날부터: `{ "date": "2026-12-31", "count": 3 }` |
+| `total` | 최근 1년 활동 수 |
+| `mergedPrs` | 공개 레포에 병합된 PR 수 |
+| `longestStreak` | 활동이 이어진 가장 긴 날 수 |
+| `followers` | 팔로워 수 |
+
 ### 알아두기
 
 - 이미지는 전용 `aquarium` 브랜치에 저장되며, 실행할 때마다 새것으로 바뀝니다. 기본 브랜치이거나 다른 파일이 있는 브랜치라면 덮어쓰지 않고 멈춥니다.
@@ -146,8 +171,9 @@ jobs:
 | `user` | 레포 소유자 | 수족관을 그릴 GitHub 아이디 |
 | `panels` | 비어 있음 | 수족관 위에 보여줄 정보: `languages`, `history`, `streak`, `numbers` |
 | `credit` | `true` | 그림 아래에 작은 "Made with commitreef" 문구를 표시합니다. `false`로 적으면 숨깁니다 |
+| `stats` | `false` | 숫자를 담은 `stats.json`도 함께 올립니다. `true`로 적으면 켜집니다 |
 | `token` | `github.token` | 공개 데이터를 읽고 브랜치에 올릴 때 쓰는 토큰 |
-| `output` | `dist` | SVG 파일 두 개를 만들 폴더 |
+| `output` | `dist` | 파일을 만들 폴더 |
 | `branch` | 비어 있음 | 파일을 올릴 브랜치. 비워 두면 파일만 만듭니다 |
 
 ## 개발
