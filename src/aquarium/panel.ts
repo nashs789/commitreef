@@ -37,7 +37,7 @@ type Block = { base: number; flex: number; draw: (x: number, w: number) => strin
 
 export function signBoard(p: Profile, panels: Panel[], fish: Portrait[], a: Art, night: boolean) {
   const stats = computeStats(p), has = (x: Panel) => panels.includes(x), tall = has('languages') || has('history');
-  const title = (x: number, s: string) => `<text x="${f1(x)}" y="30" font-size="10" font-weight="700" letter-spacing="1.6" fill="${BRASS}">${s}</text>`;
+  const title = (x: number, s: string) => `<text x="${f1(x)}" y="30" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="${BRASS}">${s}</text>`;
   const numbers: [number, string][] = [[p.followers, 'followers'], [p.mergedPrs, 'merged PRs'], [p.reviewed, 'reviews'], [p.stars, 'stars']];
   const shares = has('languages') ? languageShare(p) : [], total = shares.reduce((n, l) => n + l.size, 0) || 1;
   const barred = shares.length > 0, H = (tall ? 168 : 100) + (barred ? 46 : 0);
@@ -51,7 +51,7 @@ export function signBoard(p: Profile, panels: Panel[], fish: Portrait[], a: Art,
       const pitch = (w + 6) / 3;
       fish.forEach((l, i) => {
         const cx = f1(x + 26 + (i % 3) * pitch), cy = fish.length > 3 ? 70 + Math.floor(i / 3) * 62 : 98, tx = f1(+cx + 32), room = pitch - 62;
-        const lang = fit(l.language, 12, room / 1.12), name = fit(l.name, 8.6, room, 7.8), share = shares.find((s) => s.name === l.language)!.size / total;
+        const lang = fit(l.language, 12.5, room / 1.12), name = fit(l.name, 9.4, room, 8.4), share = shares.find((s) => s.name === l.language)!.size / total;
         g += `<circle cx="${cx}" cy="${cy}" r="26" fill="url(#pw)" stroke="url(#pb)" stroke-width="2.4"/><g transform="translate(${cx} ${cy})">${l.svg}</g><path d="M${f1(+cx - 18.5)} ${cy - 10.5}a21.5 21.5 0 0 1 13.5-10.3" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round" fill="none"/>`;
         g += `<text x="${tx}" y="${cy - 7}" font-size="${lang.size}" font-weight="700" fill="${INK}">${lang.text}</text><text x="${tx}" y="${cy + 9}" font-size="13" font-weight="700" fill="${BRASS}">${percent(share)}</text><text x="${tx}" y="${cy + 22}" font-size="${name.size}" font-style="italic" fill="${SUB}">${name.text}</text>`;
       });
@@ -110,8 +110,8 @@ export function signBoard(p: Profile, panels: Panel[], fish: Portrait[], a: Art,
     let bx = PAD, tx = PAD, bar = '', key = '';
     for (const l of show) {
       bar += `<rect x="${f1(bx)}" y="170" width="${f1(Math.max(0.6, l.part * room - 1.2))}" height="10" fill="${l.color}"/>`;
-      const t = fit(l.name, 10.5, 200);
-      key += `<circle cx="${f1(tx + 4)}" cy="193" r="4" fill="${l.color}"/><text x="${f1(tx + 12)}" y="197" font-size="10.5" fill="${INK}">${t.text} <tspan font-weight="700" fill="${BRASS}">${percent(l.part)}</tspan></text>`;
+      const t = fit(l.name, 11, 200);
+      key += `<circle cx="${f1(tx + 4)}" cy="193" r="4" fill="${l.color}"/><text x="${f1(tx + 12)}" y="197" font-size="11" fill="${INK}">${t.text} <tspan font-weight="700" fill="${BRASS}">${percent(l.part)}</tspan></text>`;
       bx += l.part * room; tx += wide(l) + gap;
     }
     body += `<g clip-path="url(#pc)">${bar}</g>${key}`;

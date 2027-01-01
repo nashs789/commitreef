@@ -116,6 +116,17 @@ test('안내판: 옵션이 없으면 그대로이고, 어떤 조합과 계정에
   }
 });
 
+test('수족관: 애니메이션이 없어도 생물이 제자리에 보이고 공통 색보정이 걸린다', () => {
+  const out = tank(demoProfile('busy', now)!, 'day', ['languages']);
+  // 기본값이 애니메이션 시작 상태와 같아야 정적 렌더러에서 왼쪽 끝에 쌓이지 않는다.
+  assert.match(out, /class="sw" transform="translate\([\d.]+ 0\)"/);
+  assert.match(out, /\.vs\{opacity:1;/);
+  assert.match(out, /\.vt\{opacity:0;/);
+  assert.match(out, /id="tone"/);
+  assert.match(out, /filter="url\(#tone\)"/);
+  assert.match(out, /id="reefTone"/);
+});
+
 test('만든 곳 표시: 기본으로 나오고, 끄거나 자리가 없으면 빠진다', () => {
   const p = demoProfile('idle', now)!, has = (svg: string) => svg.includes('Made with');
   assert.ok(has(tank(p, 'day')));
