@@ -19,6 +19,8 @@ function load(key: string) {
  * 구간을 짧게 잡아 정면을 향한 회전 장면에 오래 머물지 않게 하고, 대신 몸을 기울이는
  * bk 애니메이션으로 방향 전환을 부드럽게 잇는다. */
 const T0 = 0.486, T1 = 0.5;
+/** 한쪽 끝에 닿아 돌기 시작하는 시점(왕복 주기에 대한 비율) */
+export const TURN = T0;
 /* 애니메이션이 없는 환경(정적 렌더러, reduced-motion)에서도 첫 장면 그대로 보이도록
  * 각 클래스의 기본값을 애니메이션 시작 상태와 맞춘다. */
 export const SPRITE_CSS = `@keyframes fp{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}.fp{transform:scaleX(1);animation:fp 30s steps(1) infinite}
@@ -34,6 +36,12 @@ export function spriteDefs(key: string) {
     css: n === 1 ? '' : `@keyframes s-${key}{to{transform:translateX(${-m.swim * w}px)}}.s-${key}{animation:s-${key} 1s steps(${m.swim}) infinite}@keyframes t-${key}{0%{transform:translateX(${-m.swim * w}px)}${stops.join('')}}.t-${key}{animation:t-${key} 30s steps(1) infinite}`,
     defs: `<image id="i-${key}" x="${x0}" y="${y0}" width="${w * n}" height="${y1 - y0}" preserveAspectRatio="none" href="data:image/webp;base64,${data}"/>`,
   };
+}
+
+/** 여백을 뺀 몸의 대략적인 크기. 배율 1 기준 */
+export function bodyOf(key: string) {
+  const [x0, y0, x1, y1] = load(key).meta.box;
+  return { w: (x1 - x0) * 0.85, h: (y1 - y0) * 0.7 };
 }
 
 /** 그림의 가운데를 원점에 두고 w × h 안에 맞춘다. */

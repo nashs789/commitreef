@@ -3,7 +3,8 @@ import type { Day, Profile } from '../github.ts';
 import { computeStats, rng } from '../stats.ts';
 import { Art, f1 } from '../aquarium/draw.ts';
 import { TIERS } from '../aquarium/fish.ts';
-import { SPRITE_CSS, fitSprite, sprite, spriteDefs } from '../aquarium/sprites.ts';
+import { SPRITE_CSS, bodyOf, fitSprite, sprite, spriteDefs } from '../aquarium/sprites.ts';
+import { spread, type Lane, type Obstacle } from '../aquarium/spacing.ts';
 import { farReef, kelp, reef } from '../aquarium/reef.ts';
 import { castOf, type Morph } from '../aquarium/cast.ts';
 import { FRIENDS, isTinted, walksSideways, type Resident } from '../aquarium/residents.ts';
@@ -25,6 +26,7 @@ export function catchOf(login: string, d: Day): Catch | null {
   return { date: d.date, count: d.count, tier: TIERS.findLastIndex((t) => d.count >= t.min), kind, variant: v < 0.03 ? 'gold' : v < 0.06 ? 'glow' : 'normal' };
 }
 const speciesOf = (c: Catch) => TIERS[c.tier].species[c.kind];
+const entrySize = (c: Catch) => (speciesOf(c).size / 200) * (c.tier === 4 ? 0.85 : 1.2) * SWIM_SIZE;
 
 /** 개체 색감. 어종과 언어를 알아볼 수 있을 만큼만 바꾼다. 채도, 밝기, 붉은 기 */
 const MORPH: Record<Exclude<Morph, 'normal'>, [number, number, number]> = { deep: [1.25, 0.8, 0], pale: [0.72, 1.2, 0], warm: [1.05, 1.02, 0.13] };
@@ -36,7 +38,9 @@ function morphFilter(m: Exclude<Morph, 'normal'>) {
 /** 종별 크기 미세 조정. 데이터가 정한 크기 순서는 유지하면서, 주민으로 크게 보이는
  * 카디널·옐로탱은 줄이고 작은 크기에서 묻히는 흰동가리·스톤피시는 키운다. */
 const SIZE_TWEAK: Record<string, number> = { banggai: 0.86, cardinal: 0.86, yellowtang: 0.88, butterfly: 0.92, clown: 1.18, stonefish: 1.22, nautilus: 1.1, tetra: 1.15, anchovy: 1.1 };
-const tweak = (key: string) => SIZE_TWEAK[key] ?? 1;
+/** 전체 크기. 헤엄치는 생물과 바닥에 사는 생물의 배율 */
+const SWIM_SIZE = 0.82, FLOOR_SIZE = 0.9;
+const tweak = (key: string, base = SWIM_SIZE) => (SIZE_TWEAK[key] ?? 1) * base;
 
 /** 모든 생물에 공통으로 입히는 색보정. 스프라이트마다 다른 채도와 광원을
  * 같은 물빛으로 눌러 한 수조에 있는 느낌을 만든다. 산호는 한 단계 더 낮춘다. */
@@ -90,7 +94,14 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [],
   type Swimmer = { z: number; svg: string };
   const swimmers: Swimmer[] = [];
   /** 좌우로 오가는 생물 하나. extra 는 같은 몸짓으로 따라다니는 작은 물고기 */
-  const cruise = (o: { z: number; y: number; lo: number; hi: number; dur: number; delay: number; scale: number; seed: string }, img: (phase: number, t: string) => string, extra?: (t: string) => string) => {
+  type Cruise = Omit<Lane, 'w' | 'h'> & { key: string; scale: number; seed: string };
+  const lanes: Lane[] = [], launch: (() => void)[] = [];
+  const cruise = (spec: Cruise, img: (phase: number, t: string) => string, extra?: (t: string) => string) => {
+    const body = bodyOf(spec.key), o = { ...spec, w: body.w * spec.scale, h: body.h * spec.scale };
+    lanes.push(o);
+    launch.push(() => swim(o, img, extra)); // 모두 모인 뒤 자리를 정하고 그린다
+  };
+  const swim = (o: Cruise, img: (phase: number, t: string) => string, extra?: (t: string) => string) => {
     const q = rng(o.seed), t = `animation-duration:${f1(o.dur)}s;animation-delay:-${f1(o.delay)}s`;
     // 깊이(z)가 뒤일수록 옅게. 몸 아래 부드러운 그림자로 배경과 분리한다.
     const opacity = (0.82 + 0.18 * Math.min(1, Math.max(0, o.z))).toFixed(2);
@@ -112,12 +123,12 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [],
     const sp = speciesOf(f), q = rng(`swim:${p.login}:${f.date}`), n = seen[f.tier]++, school = f.tier === 0, giant = f.tier === 4;
     // 큰 물고기가 많아도 화면을 가리지 않게 두 번째부터는 멀리 보낸다.
     const z = giant ? [0.34, 0.16, 0.05][n] ?? 0.02 : school ? 0.3 + q() * 0.7 : 0.2 + ((n * 0.38 + q() * 0.3) % 0.8);
-    const scale = (sp.size / 200) * tweak(sp.key) * (giant ? 0.66 + z * 0.9 : 0.68 + z * 0.5), half = scale * 100;
-    // 층(y)은 등급 안 순번이 아니라 전체 순번으로 흩어 서로 다른 등급끼리도 겹치지 않게 한다.
+    const scale = (sp.size / 200) * tweak(sp.key) * (giant ? 0.62 + z * 0.9 : 0.68 + z * 0.5), half = scale * 100;
+    // 층(y)은 전체 순번으로 흩어 둔 시작값이고, 마지막에 spread 가 겹치지 않는 자리로 옮긴다.
     const y = school ? 104 + ((n * 41) % 88) + q() * 10 : giant ? [116, 196, 88][n] ?? 90 + q() * 120 : 88 + ((i * 0.618 + q() * 0.08) % 1) * 164;
     const dur = school ? 34 : (30 + f.tier * 11 + q() * 10) / (0.7 + z * 0.4), delay = school ? 6 + (n % 5) * 0.55 + q() * 0.5 : dur * ((n * 0.37 + f.tier * 0.21 + q() * 0.1) % 1);
     const lo = school ? 50 + ((n * 29) % 96) : half * 0.5 + q() * 80, hi = school ? lo + 560 : W - half * 0.5 - q() * 80;
-    cruise({ z, y, lo, hi, dur, delay, scale, seed: `bob:${p.login}:${f.date}` }, (phase, t) => place(f, phase, t), i === host ? cleaners(scale * 200) : undefined);
+    cruise({ key: sp.key, z, y, lo, hi, dur, delay, scale, seed: `bob:${p.login}:${f.date}`, roam: school ? 40 : 90, group: school ? 'school' : undefined }, (phase, t) => place(f, phase, t), i === host ? cleaners(scale * 200) : undefined);
   });
 
   // 주민: 언어마다 한 종. 같은 종은 느슨하게 무리 짓는다.
@@ -130,22 +141,22 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [],
     if (panels.length) portraits.push({ language: l.language, name: sp.name, svg: `<g transform="${fitSprite(sp.key, 60, 48)}" filter="url(#tone)">${draw(i * 0.4)}</g>` });
     for (let n = 0; n < l.count; n++) {
       if (sp.home === 'sand') {
-        const x = [205, 440, 600, 322, 690, 118][i] + [0, 1, -1][n] * (sp.key === 'gardeneel' ? 26 : 78) + q() * 8, k = (sp.size / 200) * tweak(sp.key) * look.size * [1.1, 0.88, 0.96][n];
+        const x = [205, 440, 600, 322, 690, 118][i] + [0, 1, -1][n] * (sp.key === 'gardeneel' ? 26 : 78) + q() * 8, k = (sp.size / 200) * tweak(sp.key, FLOOR_SIZE) * look.size * [1.1, 0.88, 0.96][n];
         floor += `<g transform="translate(${f1(x)} ${f1(sp.key === 'gardeneel' ? 343 + n * 2 : 330 + n * 6)}) scale(${k.toFixed(3)})">${draw(q() * 3)}</g>`;
         continue;
       }
       if (sp.home === 'floor') {
-        const delay = `animation-delay:-${f1(q() * 20)}s`, k = (sp.size / 200) * tweak(sp.key) * 1.15 * look.size;
+        const delay = `animation-delay:-${f1(q() * 20)}s`, k = (sp.size / 200) * tweak(sp.key, FLOOR_SIZE) * 1.15 * look.size;
         const x = [250, 470, 590, 110, 360, 535, 420, 180, 300][walkers++] + q() * 20;
         floor += `<g class="wk" transform="translate(${f1(x)} 0)" style="--a:${f1(x)}px;--b:${f1(x + 34 + q() * 20)}px;${delay}"><g transform="translate(0 ${f1(339 + n * 3)}) scale(${k.toFixed(3)})">${floorShadow}<g${walksSideways(sp) ? '' : ` class="wf" style="${delay}"`}>${draw(q() * 2)}</g></g></g>`;
         continue;
       }
       const big = sp.home === 'open', z = big ? 0.3 - n * 0.1 : 0.62 + ((n * 0.17 + i * 0.1) % 0.3), scale = (sp.size / 200) * tweak(sp.key) * look.size * (0.92 + z * 0.22) * (1 - n * 0.09), half = scale * 100;
       const y = (sp.home === 'low' ? 244 + i * 8 + n * 23 : big ? 134 + n * 44 : [118, 196, 152, 228, 176, 240][i] + [0, 27, -25][n]) + look.depth * 8;
-      cruise({ z, y, lo: half * 0.6 + n * 34 + q() * 14, hi: W - half * 0.6 - n * 30 - q() * 14, dur, delay: start + n * 3.4, scale, seed: `rb:${p.login}:${i}:${n}` }, draw, host < 0 && i === 0 && n === 0 ? cleaners(scale * 200) : undefined);
+      cruise({ key: sp.key, z, y, roam: sp.home === 'low' ? 18 : 80, group: `home${i}`, lo: half * 0.6 + n * 34 + q() * 14, hi: W - half * 0.6 - n * 30 - q() * 14, dur, delay: start + n * 3.4, scale, seed: `rb:${p.login}:${i}:${n}` }, draw, host < 0 && i === 0 && n === 0 ? cleaners(scale * 200) : undefined);
     }
   });
-  if (cast.legend) { const sp = cast.legend, k = sp.size / 200; cruise({ z: 0.19, y: sp.key === 'coelacanth' ? 232 : 158, lo: 105, hi: W - 105, dur: 74, delay: 74 * 0.3, scale: k, seed: `lg:${p.login}` }, (ph, t) => art(sp, ph, t)); }
+  if (cast.legend) { const sp = cast.legend, k = (sp.size / 200) * SWIM_SIZE; cruise({ key: sp.key, roam: sp.key === 'coelacanth' ? 20 : 60, z: 0.19, y: sp.key === 'coelacanth' ? 232 : 158, lo: 105, hi: W - 105, dur: 74, delay: 74 * 0.3, scale: k, seed: `lg:${p.login}` }, (ph, t) => art(sp, ph, t)); }
   if (cast.dolphin) swimmers.push({ z: 0.1, svg: `<g class="dl" transform="translate(-120 150) rotate(-8)" opacity="0.84" filter="url(#tone)"><g transform="scale(${FRIENDS.dolphin.size / 200})">${art(FRIENDS.dolphin, 0)}</g></g>` });
   if (cast.sardines) {
     // 떼는 한 덩어리로 오가고, 각자는 조금씩 어긋난 박자로 헤엄친다.
@@ -153,6 +164,15 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [],
     for (let i = 0; i < cast.sardines; i++) { const a = i * 2.4, d = Math.sqrt(i + 0.4) * 1.0; fish += `<g transform="translate(${f1(Math.cos(a) * d * 14 + q() * 5)} ${f1(Math.sin(a) * d * 4.6 + q() * 3)}) scale(${(FRIENDS.sardine.size / 200 * (0.85 + q() * 0.3)).toFixed(3)})">${art(FRIENDS.sardine, q())}</g>`; }
     swimmers.push({ z: 0.45, svg: `<g class="sw" transform="translate(400 0)" style="--a:90px;--b:710px;${t}"><g transform="translate(0 78)" opacity="0.9" filter="url(#tone)"><g class="bb"><g class="fp" style="${t}">${fish}</g></g></g></g>` });
   }
+  // 정어리 떼와 새로 들어오는 물고기의 길은 정해져 있으니 나머지가 비켜 간다.
+  const fixed: Obstacle[] = [];
+  if (newest) {
+    const sp = speciesOf(newest), k = entrySize(newest), b = bodyOf(sp.key), at = (t: number) => Math.min(1, Math.max(0, ((t % 24) / 24 - 0.34) / 0.54));
+    fixed.push({ z: 9, w: b.w * k, h: b.h * k, x: (t) => ((t % 24) / 24 < 0.3 ? -999 : 446 + 564 * at(t)), y: (t) => 196 - 46 * at(t) });
+  }
+  if (cast.sardines) fixed.push({ z: 0.45, w: 110, h: 36, x: (t) => 400 - 310 * Math.cos(((t + 20) / 52) * 2 * Math.PI), y: () => 78 });
+  spread(lanes, fixed);
+  for (const go of launch) go();
   swimmers.sort((x, y) => x.z - y.z);
 
   // 바닥에 사는 친구들
@@ -166,7 +186,7 @@ export function tank(p: Profile, time: keyof typeof LIGHT, panels: Panel[] = [],
 
   let entry = '', line = '', css = CSS;
   if (newest) {
-    const sp = speciesOf(newest), big = (sp.size / 200) * (newest.tier === 4 ? 0.85 : 1.2), small = Math.min(big, 0.27), hang = SURFACE + 2, m = hang - 97 * small;
+    const sp = speciesOf(newest), big = entrySize(newest), small = Math.min(big, 0.27), hang = SURFACE + 2, m = hang - 97 * small;
     const at = (x: number, y: number, rot: number, k: number) => `transform:translate(${x}px,${f1(y)}px) rotate(${rot}deg) scale(${+k.toFixed(3)})`;
     css += `@keyframes en{0%{${at(400, -80, -90, small)}}11%,18%{${at(400, hang, -90, small)}}23%{${at(404, SURFACE + 58, -58, small)}}34%{${at(446, 196, 8, big)}}88%,100%{${at(1010, 150, -3, big)}}}.en{${at(400, -80, -90, small)};animation:en 24s ease-in-out infinite}
 @keyframes ln{0%{transform:translateY(-122px)}11%,18%{transform:translateY(0)}25%,100%{transform:translateY(-122px)}}.ln{transform:translateY(-122px);animation:ln 24s ease-in-out infinite}

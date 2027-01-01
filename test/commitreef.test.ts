@@ -9,6 +9,7 @@ import { raid } from '../src/scenes/raid.ts';
 import { SCENES } from '../src/scenes/index.ts';
 import { castOf } from '../src/aquarium/cast.ts';
 import { pickResident, RESIDENTS } from '../src/aquarium/residents.ts';
+import { spread, type Lane } from '../src/aquarium/spacing.ts';
 import { spriteDefs } from '../src/aquarium/sprites.ts';
 import { catchOf, tank } from '../src/scenes/aquarium.ts';
 import { generate } from '../src/cli.ts';
@@ -125,6 +126,18 @@ test('수족관: 애니메이션이 없어도 생물이 제자리에 보이고 �
   assert.match(out, /id="tone"/);
   assert.match(out, /filter="url\(#tone\)"/);
   assert.match(out, /id="reefTone"/);
+});
+
+test('수족관: 같은 길로 다니는 물고기는 높이나 출발 시점을 벌리고, 결과는 늘 같다', () => {
+  const make = () => Array.from({ length: 4 }, (): Lane => ({ z: 0.5, y: 150, lo: 60, hi: 740, dur: 40, delay: 0, w: 90, h: 50, roam: 80 }));
+  const a = make(), b = make();
+  spread(a);
+  spread(b);
+  assert.deepEqual(a, b);
+  for (const [i, o] of a.entries()) {
+    assert.ok(o.y >= 64 && o.y <= 286);
+    for (const q of a.slice(i + 1)) assert.ok(Math.abs(o.y - q.y) >= 40 || Math.abs(o.delay - q.delay) >= 2);
+  }
 });
 
 test('만든 곳 표시: 기본으로 나오고, 끄거나 자리가 없으면 빠진다', () => {
