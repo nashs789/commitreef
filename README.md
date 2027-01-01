@@ -133,6 +133,31 @@ Pick any of these. They appear in the order you list them.
 | `streak` | Your current streak |
 | `numbers` | Followers, merged pull requests, reviews and stars |
 
+### Use the numbers on your own site
+
+Add `stats: true` to publish `stats.json` next to the images. Your site can read it without a GitHub token.
+
+```yaml
+      - uses: nashs789/commitreef@v1
+        with:
+          branch: aquarium
+          stats: true
+```
+
+```
+https://raw.githubusercontent.com/YOUR_NAME/YOUR_NAME/aquarium/stats.json
+```
+
+| Field | Meaning |
+|---|---|
+| `login` | GitHub username |
+| `generatedAt` | When the numbers were read, in UTC |
+| `days` | Contributions per day over the last year, oldest first: `{ "date": "2026-12-31", "count": 3 }` |
+| `total` | Contributions over the last year |
+| `mergedPrs` | Merged pull requests in public repositories |
+| `longestStreak` | Longest run of days with contributions |
+| `followers` | Followers |
+
 ### Good to know
 
 - The images live on their own `aquarium` branch, which is replaced on every run. The action stops instead of overwriting your default branch or a branch that holds other files.
@@ -146,8 +171,9 @@ Pick any of these. They appear in the order you list them.
 | `user` | Repository owner | GitHub username to draw |
 | `panels` | Empty | Information to show above the tank: `languages`, `history`, `streak`, `numbers` |
 | `credit` | `true` | Shows a small "Made with commitreef" at the bottom. Set it to `false` to hide it |
+| `stats` | `false` | Also publishes `stats.json` with the numbers. Set it to `true` to turn it on |
 | `token` | `github.token` | Token used to read public data and publish the branch |
-| `output` | `dist` | Folder for the two SVG files |
+| `output` | `dist` | Folder for the files |
 | `branch` | Empty | Branch to publish the files to. Leave it empty to only write the files |
 
 ## Development

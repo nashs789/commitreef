@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { computeStats } from '../src/stats.ts';
+import { computeStats, longestStreak, summarize } from '../src/stats.ts';
 import { demoProfile } from '../src/demo.ts';
 import { normalize, NotFoundError } from '../src/github.ts';
 import { createApp } from '../src/server.ts';
@@ -17,7 +17,7 @@ import { publish } from '../src/publish.ts';
 import { PANELS, parsePanels } from '../src/aquarium/panel.ts';
 import { Store } from '../src/store.ts';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,6 +28,13 @@ test('오늘 활동이 없어도 어제까지의 스트릭은 유지된다', () 
   assert.equal(computeStats(withCounts([0, 1, 2, 3, 0])).streak, 3);
   assert.equal(computeStats(withCounts([1, 2, 3, 0, 0])).streak, 0);
   assert.equal(computeStats(withCounts([1, 2, 3, 0, 0])).idleDays, 2);
+});
+
+test('가장 긴 스트릭은 중간에 끊긴 것까지 모두 본다', () => {
+  assert.equal(longestStreak(withCounts([0, 1, 2, 3, 0, 1, 1]).days), 3);
+  assert.equal(longestStreak(withCounts([0, 1, 0, 1, 1]).days), 2);
+  assert.equal(longestStreak(withCounts([0, 0]).days), 0);
+  assert.equal(longestStreak([]), 0);
 });
 
 test('같은 입력은 같은 SVG 를 만들고, 빈 계정도 깨지지 않는다', () => {
@@ -94,6 +101,21 @@ test('CLI: 낮과 밤 파일을 만들고, 잘못된 아이디는 조회 전에 
     assert.match(light, /^<svg/);
     assert.notEqual(light, dark);
     await assert.rejects(generate('a/../b', dir, load), /아이디/);
+    assert.deepEqual(readdirSync(dir).sort(), ['aquarium-dark.svg', 'aquarium-light.svg']); // stats.json 은 켠 사람에게만 만든다
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test('stats.json: 켜면 그림과 함께 숫자를 쓰고, 칸 이름을 지킨다', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'commitreef-'));
+  try {
+    const profile = { ...withCounts([1, 2, 0]), login: 'someone', total: 3, mergedPrs: 4, followers: 5, history: withCounts([1, 1, 1, 0, 1, 2, 0]).days };
+    const files = await generate('someone', dir, async () => profile, [], true, true);
+    assert.equal(files.length, 3);
+    const { generatedAt, ...rest } = JSON.parse(readFileSync(files[2], 'utf8'));
+    assert.equal(new Date(generatedAt).toISOString(), generatedAt);
+    assert.deepEqual(rest, { login: 'someone', days: profile.days, total: 3, mergedPrs: 4, longestStreak: 3, followers: 5 });
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -154,7 +176,7 @@ test('영어와 한국어 README 의 설정 코드, 그림, 입력값이 같다'
     return { code: all(/```(?:yaml|html)\n([\s\S]*?)```/g), images: all(/(docs\/species\/[^"]+" width="\d+)"/g), inputs: all(/^\| `(\w+)` \|/gm) };
   };
   const en = parts('README.md');
-  assert.deepEqual([en.code.length, en.inputs.length], [3, 6 + PANELS.length]);
+  assert.deepEqual([en.code.length, en.inputs.length], [4, 7 + PANELS.length + Object.keys(summarize(demoProfile('busy', now)!, now)).length]);
   assert.ok(en.images.length > 50);
   assert.deepEqual(parts('README.ko.md'), en);
 });
@@ -177,9 +199,24 @@ test('업로드: 전용 브랜치는 커밋 하나로 덮어쓰고, 기본 브�
     }
     assert.equal(git(remote, 'rev-list', '--count', 'aquarium'), '1');
     assert.equal(git(remote, 'show', 'aquarium:aquarium-dark.svg'), '2');
+    // stats.json 을 켰다가 끄면 브랜치에서도 사라진다.
+    const stats = join(dir, 'stats.json');
+    writeFileSync(stats, '{}');
+    publish([...files, stats], 'aquarium', remote);
+    assert.equal(git(remote, 'show', 'aquarium:stats.json'), '{}');
+    publish(files, 'aquarium', remote);
+    assert.doesNotMatch(git(remote, 'ls-tree', '--name-only', 'aquarium'), /stats\.json/);
     assert.throws(() => publish(files, 'main', remote), /default branch/);
     assert.throws(() => publish(files, 'snake', remote), /other files \(snake\.svg\)/);
     assert.equal(git(remote, 'show', 'snake:snake.svg'), 'snake');
+    // 수족관 그림 없이 stats.json 만 있으면 남의 파일이다.
+    git(work, 'switch', '-q', '--orphan', 'numbers');
+    writeFileSync(join(work, 'stats.json'), 'mine');
+    git(work, 'add', '.');
+    git(work, 'commit', '-qm', 'x');
+    git(work, 'push', '-q', remote, 'numbers');
+    assert.throws(() => publish([...files, stats], 'numbers', remote), /other files \(stats\.json\)/);
+    assert.equal(git(remote, 'show', 'numbers:stats.json'), 'mine');
   } finally {
     rmSync(dir, { recursive: true });
   }

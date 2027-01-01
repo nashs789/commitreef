@@ -1,4 +1,4 @@
-import type { Profile } from './github.ts';
+import type { Day, Profile } from './github.ts';
 
 export type Stats = {
   last7: number[]; // 과거 → 오늘
@@ -29,6 +29,26 @@ export function computeStats(p: Profile): Stats {
     streak,
     idleDays,
     today: c.at(-1) ?? 0,
+  };
+}
+
+/** 활동이 이어진 가장 긴 날 수 */
+export function longestStreak(days: Day[]) {
+  let longest = 0, run = 0;
+  for (const d of days) longest = Math.max(longest, (run = d.count > 0 ? run + 1 : 0));
+  return longest;
+}
+
+/** 다른 사이트에서 읽어 갈 stats.json 의 내용. 칸 이름은 공개된 약속이라 바꾸거나 빼지 않고 더하기만 한다 */
+export function summarize(p: Profile, now: Date) {
+  return {
+    login: p.login,
+    generatedAt: now.toISOString(),
+    days: p.days,
+    total: p.total,
+    mergedPrs: p.mergedPrs,
+    longestStreak: longestStreak(p.history),
+    followers: p.followers,
   };
 }
 

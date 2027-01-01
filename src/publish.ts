@@ -1,10 +1,10 @@
-// 만든 SVG 를 전용 브랜치에 커밋 하나로 올린다. 강제로 덮어쓰므로 수족관 파일만 있는 브랜치에만 쓴다.
+// 만든 파일을 전용 브랜치에 커밋 하나로 올린다. 강제로 덮어쓰므로 수족관 파일만 있는 브랜치에만 쓴다.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-const OURS = /^aquarium-(light|dark)\.svg$/;
+const SVG = /^aquarium-(light|dark)\.svg$/;
 
 export function publish(files: string[], branch: string, remote: string, token = '') {
   const dir = mkdtempSync(join(tmpdir(), 'commitreef-publish-'));
@@ -19,7 +19,10 @@ export function publish(files: string[], branch: string, remote: string, token =
     const old = git('ls-remote', remote, ref).split('\t')[0];
     if (old) {
       git('fetch', '-q', '--depth=1', remote, ref);
-      const others = git('ls-tree', '-r', '--name-only', 'FETCH_HEAD').split('\n').filter((f) => f && !OURS.test(f));
+      const names = git('ls-tree', '-r', '--name-only', 'FETCH_HEAD').split('\n').filter(Boolean);
+      // stats.json 은 흔한 이름이라, 수족관 그림과 함께 있을 때만 우리 파일로 본다.
+      const ours = names.some((f) => SVG.test(f));
+      const others = names.filter((f) => !SVG.test(f) && !(ours && f === 'stats.json'));
       if (others.length) throw new Error(`Branch "${branch}" has other files (${others.slice(0, 3).join(', ')}). Set "branch" to another name so they are not lost.`);
     }
     for (const f of files) copyFileSync(f, join(dir, basename(f)));
